@@ -5,15 +5,22 @@ grammar Javamm;
 }
 
 CLASS : 'class' ;
-INT : 'int' ;
 STATIC : 'static' ;
 RETURN : 'return' ;
 PACKAGE: 'package';
 IMPORT: 'import';
 PUBLIC: 'public';
+INT: 'int' ;
+DOUBLE: 'double';
+FLOAT: 'float';
+BOOL: 'boolean';
+STR: 'String';
+VOID: 'void';
+
+
 
 INTEGER : '0' | [1-9][0-9]* ;
-ID : [a-zA-Z]+ ;
+ID : [a-zA-Z_$][a-zA-Z_0-9$]* ;
 
 WS : [ \t\n\r\f]+ -> skip ;
 
@@ -21,27 +28,30 @@ SINGLE_COMMENT: '//' ~[\r\n]*-> skip;
 BLOCK_COMMENT : '/*' .*? '*/' -> skip;
 
 program
-    : importDecl? packageDecl classNode=classDecl EOF
+    : stmt + EOF
+    | (importDecl)* packageDecl classNode=classDecl EOF
     ;
 
 importDecl:
-    IMPORT ID ';'
+    IMPORT value+=ID ('.' value+=ID)* ';' #ImportStmt
 ;
 
 //package is mandatory
 packageDecl
-    : PACKAGE path += ID ('.' path +=ID)* ';'
+    : PACKAGE path+=ID ('.' path +=ID)* ';' #PackageStmt
     ;
 
 classDecl
-    : CLASS name=ID
+    : CLASS name=ID ('extends' extendedClass=ID)?
         '{'
-        methodDecl
-        '}'
+        (varDecl)*
+        (methodDecl)*
+        '}' #ClassStmt
     ;
 
 varDecl
     : typeNode = type name=ID ';'
+    | typeNode = type name=ID op='[' op=']' ';'
     ;
 
 param
@@ -49,12 +59,21 @@ param
 ;
 
 type
-    : name = INT;
+    : type '[' ']' #Array
+    | value=DOUBLE #Double
+    | value=FLOAT #Float
+    | value=BOOL #Boolean
+    | value=INT #Int
+    | value=STR #String
+    | value=VOID #Void
+    | value=ID #Id
+    ;
+
 
 methodDecl locals[boolean isStatic=false]
-    : visibility=PUBLIC (STATIC {$isStatic=true;})?
+    : visibility=PUBLIC? (STATIC {$isStatic=true;})?
         returnType = type name=ID
-        '(' params = param  ')'
+        '(' params = param?(','param)*  ')'
         '{' varDecl* stmt* '}'
     ;
 
