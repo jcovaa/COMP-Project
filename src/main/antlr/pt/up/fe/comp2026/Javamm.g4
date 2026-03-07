@@ -28,8 +28,7 @@ SINGLE_COMMENT: '//' ~[\r\n]*-> skip;
 BLOCK_COMMENT : '/*' .*? '*/' -> skip;
 
 program
-    : stmt + EOF
-    | (importDecl)* packageDecl classNode=classDecl EOF
+    : packageDecl? importDecl* classNode=classDecl EOF
     ;
 
 importDecl:
@@ -73,20 +72,55 @@ type
 methodDecl locals[boolean isStatic=false]
     : visibility=PUBLIC? (STATIC {$isStatic=true;})?
         returnType = type name=ID
-        '(' params = param?(','param)*  ')'
+        '(' (param(','param)*)?  ')'
         '{' varDecl* stmt* '}'
     ;
 
 stmt
-    : var = ID '=' expr ';' #AssignStmt //
+    : expr ';' #ExprStmt
+    | '{' stmt* '}' #Brackets
+    | ifExpr (elseifExpr)* elseExpr? #IfStmt
+    | 'for' '(' stmt expr ';' expr ')' stmt #ForStmt
+    | 'while' '(' expr ')' stmt #WhileStmt
+    | lhs=expr '=' rhs=expr ';' #AssignStmt //
     | RETURN expr ';' #ReturnStmt
     ;
 
+ifExpr
+    : 'if' '(' expr ')' stmt;
+
+elseifExpr
+    : 'else' 'if' '(' expr ')' stmt
+    ;
+
+elseExpr
+    : 'else' stmt;
+
+args
+    : expr (',' expr)*
+    ;
+
 expr
-    : expr op= '*' expr #BinaryExpr //
-    | expr op= '+' expr #BinaryExpr //
+    : '(' expr ')' #Parentesis
+    | 'new' 'int' '[' expr ']' #ArrayDecl
+    | 'new' name=ID '(' (expr (',' expr)*)? ')' #NewClass
+    | expr '[' expr ']' #ArrayAcess
+    | ID '(' args? ')' #FunctionCall
+    | expr '.' ID '(' args? ')' #MethodCall
+    | expr '.' 'length' #Length
+    | value='this' #Object
+    | value='!' expr #Negation
+    | expr op= ('*' | '/') expr #BinaryExpr //
+    | expr op= ('+' | '-') expr #BinaryExpr //
+    | expr op=('<' | '>') expr #BinaryExpr
+    | expr op=('<=' | '>=' | '==' | '!=' | '+=' | '-=' | '*=' | '/=') expr #BinaryExpr
+    | expr op='&&' expr #BinaryOp
+    | expr op='||' expr #BinaryOp
     | value=INTEGER #IntegerLiteral //
-    | name=ID #VarRefExpr //
+    | value = 'true' #Identifier
+    | value = 'false' #Identifier
+    | value=ID #VarRefExpr //
+    | value=ID op=('++' | '--') #Increment
     ;
 
 
