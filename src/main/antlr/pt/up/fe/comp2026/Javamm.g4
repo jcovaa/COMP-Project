@@ -28,7 +28,7 @@ SINGLE_COMMENT: '//' ~[\r\n]*-> skip;
 BLOCK_COMMENT : '/*' .*? '*/' -> skip;
 
 program
-    : packageDecl? importDecl* classNode=classDecl EOF
+    : packageDecl importDecl* classNode=classDecl EOF
     ;
 
 importDecl:
@@ -50,7 +50,6 @@ classDecl
 
 varDecl
     : typeNode = type name=ID ';'
-    | typeNode = type name=ID op='[' op=']' ';'
     ;
 
 param
