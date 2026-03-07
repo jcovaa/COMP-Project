@@ -16,8 +16,10 @@ FLOAT: 'float';
 BOOL: 'boolean';
 STR: 'String';
 VOID: 'void';
-
-
+IF: 'if' ;
+ELSE: 'else' ;
+BOOLEAN : 'true' | 'false' ;
+NEW : 'new';
 
 INTEGER : '0' | [1-9][0-9]* ;
 ID : [a-zA-Z_$][a-zA-Z_0-9$]* ;
@@ -32,19 +34,18 @@ program
     ;
 
 importDecl:
-    IMPORT value+=ID ('.' value+=ID)* ';' #ImportStmt
+    IMPORT path+=ID ('.' ID)* ';' #ImportStmt
 ;
 
 //package is mandatory
 packageDecl
-    : PACKAGE path+=ID ('.' path +=ID)* ';' #PackageStmt
+    : PACKAGE path+=ID ('.' ID)* ';' #PackageStmt
     ;
 
 classDecl
     : CLASS name=ID ('extends' extendedClass=ID)?
         '{'
-        (varDecl)*
-        (methodDecl)*
+        (varDecl | methodDecl)*
         '}' #ClassStmt
     ;
 
@@ -77,48 +78,45 @@ methodDecl locals[boolean isStatic=false]
 
 stmt
     : expr ';' #ExprStmt
-    | '{' stmt* '}' #Brackets
+    | '{' stmt* '}' #Block
     | ifExpr (elseifExpr)* elseExpr? #IfStmt
-    | 'for' '(' stmt expr ';' expr ')' stmt #ForStmt
+    | 'for' '(' expr ';' expr ';' expr ')' stmt #ForStmt
     | 'while' '(' expr ')' stmt #WhileStmt
-    | lhs=expr '=' rhs=expr ';' #AssignStmt //
-    | RETURN expr ';' #ReturnStmt
+    | var = ID ('[' expr ']')? '=' expr';' #AssignStmt //ver se ha mais var's
+    | RETURN expr? ';' #ReturnStmt
     ;
 
 ifExpr
-    : 'if' '(' expr ')' stmt;
+    : IF '(' expr ')' stmt;
 
 elseifExpr
-    : 'else' 'if' '(' expr ')' stmt
+    : ELSE IF '(' expr ')' stmt
     ;
 
 elseExpr
-    : 'else' stmt;
+    : ELSE stmt;
 
 args
     : expr (',' expr)*
     ;
 
+//checkar ordem
 expr
     : '(' expr ')' #Parentesis
-    | 'new' 'int' '[' expr ']' #ArrayDecl
-    | 'new' name=ID '(' (expr (',' expr)*)? ')' #NewClass
+    | NEW INT '[' expr ']' #ArrayDecl
+    | NEW name=ID '(' (expr (',' expr)*)? ')' #NewClass
     | expr '[' expr ']' #ArrayAcess
     | ID '(' args? ')' #FunctionCall
-    | expr '.' ID '(' args? ')' #MethodCall
-    | expr '.' 'length' #Length
-    | value='this' #Object
+    | expr '.' ID ('(' args? ')')? #MethodCall
+    | value='this' #Object //rever
     | value='!' expr #Negation
-    | expr op= ('*' | '/') expr #BinaryExpr //
-    | expr op= ('+' | '-') expr #BinaryExpr //
-    | expr op=('<' | '>') expr #BinaryExpr
-    | expr op=('<=' | '>=' | '==' | '!=' | '+=' | '-=' | '*=' | '/=') expr #BinaryExpr
-    | expr op='&&' expr #BinaryOp
-    | expr op='||' expr #BinaryOp
-    | value=INTEGER #IntegerLiteral //
-    | value = 'true' #Identifier
-    | value = 'false' #Identifier
-    | value=ID #VarRefExpr //
+    | expr op= ('*' | '/') expr #BinaryExpr
+    | expr op= ('+' | '-') expr #BinaryExpr
+    | expr op=('<' | '>' | '<=' | '>=' | '==' | '!=' | '+=' | '-=' | '*=' | '/=') expr #CompareExpr
+    | expr op= ('&&' | '||') expr #BinaryOp
+    | value = INTEGER #IntegerLiteral
+    | value = BOOLEAN #BooleanLiteral
+    | value=ID #VarRefExpr
     | value=ID op=('++' | '--') #Increment
     ;
 
