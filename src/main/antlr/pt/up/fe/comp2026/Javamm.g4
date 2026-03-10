@@ -10,6 +10,8 @@ RETURN : 'return' ;
 PACKAGE: 'package';
 IMPORT: 'import';
 PUBLIC: 'public';
+PRIVATE: 'private';
+PROTECTED: 'protected';
 INT: 'int' ;
 DOUBLE: 'double';
 FLOAT: 'float';
@@ -50,7 +52,7 @@ classDecl
     ;
 
 varDecl
-    : typeNode = type name=ID ';'
+    : typeNode = type name=ID ('=' expr)? ';'
     ;
 
 param
@@ -70,7 +72,7 @@ type
 
 
 methodDecl locals[boolean isStatic=false]
-    : visibility=PUBLIC? (STATIC {$isStatic=true;})?
+    : visibility=(PUBLIC |PROTECTED | PRIVATE)? (STATIC {$isStatic=true;})?
         returnType = type name=ID
         '(' (param(','param)*)?  ')'
         '{' varDecl* stmt* '}'
