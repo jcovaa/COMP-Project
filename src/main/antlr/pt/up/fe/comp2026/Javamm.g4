@@ -83,7 +83,7 @@ stmt
     : expr ';' #ExprStmt
     | '{' stmt* '}' #Block
     | ifExpr (elseifExpr)* elseExpr? #IfStmt
-    | 'for' '(' expr ';' expr ';' expr ')' stmt #ForStmt
+    | 'for' '(' forInit? ';' expr? ';' forInit? ')' stmt #ForStmt
     | 'while' '(' expr ')' stmt #WhileStmt
     | var = ID ('[' expr ']')? '=' expr';' #AssignStmt //ver se ha mais var's
     | RETURN expr? ';' #ReturnStmt
@@ -98,6 +98,10 @@ elseifExpr
 
 elseExpr
     : ELSE stmt;
+
+forInit
+    : name=ID '=' expr
+    ;
 
 args
     : expr (',' expr)*
@@ -123,7 +127,6 @@ expr
     | value = BOOLEAN #BooleanLiteral
     | value=ID #VarRefExpr
     | op=('+' | '-') expr #Unary
-    | value=ID op=('++' | '--') #Increment
     | op=('++' | '--') value=ID #Increment
     ;
 
