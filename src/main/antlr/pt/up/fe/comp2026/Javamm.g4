@@ -107,6 +107,7 @@ expr
     : '(' expr ')' #Parentesis
     | NEW INT '[' expr ']' #ArrayDecl
     | NEW name=ID '(' (expr (',' expr)*)? ')' #NewClass
+    | expr '[' expr ']' '=' expr  #MultiDimArrayAcess
     | expr '[' expr ']' #ArrayAcess
     | ID '(' args? ')' #FunctionCall
     | expr '.' ID ('(' args? ')')? #MethodCall
