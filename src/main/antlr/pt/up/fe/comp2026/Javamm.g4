@@ -36,12 +36,12 @@ program
     ;
 
 importDecl:
-    IMPORT path+=ID ('.' ID)* ';' #ImportStmt
+    IMPORT path += ID ('.' ID)* ';' #ImportStmt
 ;
 
 //package is mandatory
 packageDecl
-    : PACKAGE path+=ID ('.' ID)* ';' #PackageStmt
+    : PACKAGE path += ID ('.' path += ID)* ';' #PackageStmt
     ;
 
 classDecl
@@ -122,6 +122,4 @@ expr
     | value=ID #VarRefExpr
     | value=ID op=('++' | '--') #Increment
     | op=('++' | '--') value=ID #Increment;
-
-
 
