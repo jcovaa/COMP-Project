@@ -60,17 +60,20 @@ param
     : typeNode = type name=ID
 ;
 
-type
-    : type ('[' ']')('[' ']')* #Array
-    | value=DOUBLE #Double
-    | value=FLOAT #Float
-    | value=BOOL #Boolean
-    | value=INT #Int
-    | value=STR #String
-    | value=VOID #Void
-    | value=ID #Id
+baseType
+    : DOUBLE
+    | FLOAT
+    | BOOL
+    | INT
+    | STR
+    | VOID
+    | ID
     ;
 
+type
+    : baseType ('['']')+ #ArrayType
+    | baseType #SingleType
+    ;
 
 methodDecl locals[boolean isStatic=false]
     : visibility=(PUBLIC |PROTECTED | PRIVATE)? (STATIC {$isStatic=true;})?
