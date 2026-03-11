@@ -60,7 +60,7 @@ param
 ;
 
 type
-    : type '[' ']' #Array
+    : type ('[' ']')('[' ']')* #Array
     | value=DOUBLE #Double
     | value=FLOAT #Float
     | value=BOOL #Boolean
@@ -105,8 +105,9 @@ args
 //checkar ordem
 expr
     : '(' expr ')' #Parentesis
-    | NEW INT '[' expr ']' #ArrayDecl
-    | NEW name=ID '(' (expr (',' expr)*)? ')' #NewClass
+    | NEW type ('[' expr ']')+  #ArrayDecl
+    | NEW type ('[' ']')+ ('{' args? '}') #ArrayDecl
+    | NEW name=ID '(' args? ')' #NewClass
     | expr '[' expr ']' #ArrayAcess
     | ID '(' args? ')' #FunctionCall
     | expr '.' ID ('(' args? ')')? #MethodCall
@@ -120,7 +121,7 @@ expr
     | value = BOOLEAN #BooleanLiteral
     | value=ID #VarRefExpr
     | value=ID op=('++' | '--') #Increment
-    ;
+    | op=('++' | '--') value=ID #Increment;
 
 
 
