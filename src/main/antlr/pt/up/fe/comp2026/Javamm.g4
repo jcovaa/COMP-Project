@@ -108,6 +108,7 @@ expr
     | NEW type ('[' expr ']')+  #ArrayDecl
     | NEW type ('[' ']')+ ('{' args? '}') #ArrayDecl
     | NEW name=ID '(' args? ')' #NewClass
+    | expr '[' expr ']' '=' expr  #MultiDimArrayAcess
     | expr '[' expr ']' #ArrayAcess
     | ID '(' args? ')' #FunctionCall
     | expr '.' ID ('(' args? ')')? #MethodCall
