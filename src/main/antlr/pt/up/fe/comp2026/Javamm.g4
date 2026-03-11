@@ -5,6 +5,7 @@ grammar Javamm;
 }
 
 CLASS : 'class' ;
+EXTENDS : 'extends' ;
 STATIC : 'static' ;
 RETURN : 'return' ;
 PACKAGE: 'package';
@@ -46,7 +47,7 @@ packageDecl
     ;
 
 classDecl
-    : CLASS name=ID ('extends' extendedClass=ID)?
+    : CLASS name=ID (EXTENDS extendedClass=ID)?
         '{'
         (varDecl | methodDecl)*
         '}' #ClassStmt
@@ -114,8 +115,8 @@ args
 //checkar ordem
 expr
     : '(' expr ')' #Parentesis
-    | NEW type ('[' expr ']')+  #ArrayDecl
-    | NEW type ('[' ']')+ ('{' args? '}') #ArrayDecl
+    | NEW type ('[' expr ']')+  #NewArray
+    | NEW type ('[' ']')+ ('{' args? '}') #NewArrayInitializer
     | NEW name=ID '(' args? ')' #NewClass
     | expr '[' expr ']' '=' expr  #MultiDimArrayAcess
     | expr '[' expr ']' #ArrayAcess
