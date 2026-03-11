@@ -12,6 +12,7 @@ IMPORT: 'import';
 PUBLIC: 'public';
 PRIVATE: 'private';
 PROTECTED: 'protected';
+THIS: 'this';
 INT: 'int' ;
 DOUBLE: 'double';
 FLOAT: 'float';
@@ -82,7 +83,7 @@ stmt
     : expr ';' #ExprStmt
     | '{' stmt* '}' #Block
     | ifExpr (elseifExpr)* elseExpr? #IfStmt
-    | 'for' '(' expr ';' expr ';' expr ')' stmt #ForStmt
+    | 'for' '(' forInit? ';' expr? ';' forInit? ')' stmt #ForStmt
     | 'while' '(' expr ')' stmt #WhileStmt
     | 'do' stmt 'while' '(' expr ')' ';' #DoWhile
     | var = ID ('[' expr ']')? '=' expr';' #AssignStmt //ver se ha mais var's
@@ -99,6 +100,10 @@ elseifExpr
 elseExpr
     : ELSE stmt;
 
+forInit
+    : name=ID '=' expr
+    ;
+
 args
     : expr (',' expr)*
     ;
@@ -113,15 +118,16 @@ expr
     | expr '[' expr ']' #ArrayAcess
     | ID '(' args? ')' #FunctionCall
     | expr '.' ID ('(' args? ')')? #MethodCall
-    | value='this' #Object //rever
+    | value=THIS #Object //rever
     | value='!' expr #Negation
-    | expr op= ('*' | '/') expr #BinaryExpr
+    | expr op= ('*' | '/' | '%') expr #BinaryExpr
     | expr op= ('+' | '-') expr #BinaryExpr
     | expr op=('<' | '>' | '<=' | '>=' | '==' | '!=' | '+=' | '-=' | '*=' | '/=') expr #CompareExpr
     | expr op= ('&&' | '||') expr #BinaryOp
     | value = INTEGER #IntegerLiteral
     | value = BOOLEAN #BooleanLiteral
     | value=ID #VarRefExpr
-    | value=ID op=('++' | '--') #Increment
-    | op=('++' | '--') value=ID #Increment;
+    | op=('+' | '-') expr #Unary
+    | op=('++' | '--') value=ID #Increment
+    ;
 
