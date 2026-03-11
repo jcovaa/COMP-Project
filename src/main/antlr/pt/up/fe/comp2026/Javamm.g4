@@ -12,6 +12,7 @@ IMPORT: 'import';
 PUBLIC: 'public';
 PRIVATE: 'private';
 PROTECTED: 'protected';
+THIS: 'this';
 INT: 'int' ;
 DOUBLE: 'double';
 FLOAT: 'float';
@@ -112,15 +113,17 @@ expr
     | expr '[' expr ']' #ArrayAcess
     | ID '(' args? ')' #FunctionCall
     | expr '.' ID ('(' args? ')')? #MethodCall
-    | value='this' #Object //rever
+    | value=THIS #Object //rever
     | value='!' expr #Negation
-    | expr op= ('*' | '/') expr #BinaryExpr
+    | expr op= ('*' | '/' | '%') expr #BinaryExpr
     | expr op= ('+' | '-') expr #BinaryExpr
     | expr op=('<' | '>' | '<=' | '>=' | '==' | '!=' | '+=' | '-=' | '*=' | '/=') expr #CompareExpr
     | expr op= ('&&' | '||') expr #BinaryOp
     | value = INTEGER #IntegerLiteral
     | value = BOOLEAN #BooleanLiteral
     | value=ID #VarRefExpr
+    | op=('+' | '-') expr #Unary
     | value=ID op=('++' | '--') #Increment
-    | op=('++' | '--') value=ID #Increment;
+    | op=('++' | '--') value=ID #Increment
+    ;
 
