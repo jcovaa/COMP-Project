@@ -84,6 +84,7 @@ stmt
     | ifExpr (elseifExpr)* elseExpr? #IfStmt
     | 'for' '(' expr ';' expr ';' expr ')' stmt #ForStmt
     | 'while' '(' expr ')' stmt #WhileStmt
+    | 'do' stmt 'while' '(' expr ')' ';' #DoWhile
     | var = ID ('[' expr ']')? '=' expr';' #AssignStmt //ver se ha mais var's
     | RETURN expr? ';' #ReturnStmt
     ;
