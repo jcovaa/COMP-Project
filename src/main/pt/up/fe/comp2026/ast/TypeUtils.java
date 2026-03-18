@@ -8,8 +8,10 @@ import pt.up.fe.comp.jmm.analysis.table.type.JmmType;
 import pt.up.fe.comp.jmm.analysis.table.type.impls.JmmArrayType;
 import pt.up.fe.comp.jmm.analysis.table.type.impls.JmmClassType;
 import pt.up.fe.comp.jmm.ast.JmmNode;
+import pt.up.fe.comp2026.jmm.ast.JmmAttributes;
 import pt.up.fe.comp2026.jmm.ast.JmmKind;
 import pt.up.fe.comp2026.symboltable.JmmSymbolTable;
+import pt.up.fe.comp2026.symboltable.JmmSymbolTableBuilder;
 import pt.up.fe.specs.util.SpecsCheck;
 import pt.up.fe.specs.util.exceptions.NotImplementedException;
 
@@ -44,8 +46,30 @@ public class TypeUtils {
         assert (TYPE.check(typeNode));
 
         System.out.println("[TODO] TypeUtils.convertType(): Implement for classes and arrays");
-        var name = typeNode.get("name");
+        var name = typeNode.get(JmmAttributes.TYPE.BASE);
+
         return JmmPrimitiveType.fromString(name).orElseThrow();
+    }
+
+    public static JmmType convertType(JmmNode typeNode, JmmSymbolTableBuilder ctx) {
+        assert (TYPE.check(typeNode));
+
+        var name = typeNode.get(JmmAttributes.TYPE.BASE);
+
+        int dim = typeNode.getInteger("dim", 0);
+
+        var baseType = JmmPrimitiveType.fromString(name)
+                .map(t -> (JmmType) t)
+                .orElseGet(()->{
+                    String fullname = ctx.resolveFullName(name);
+                    return JmmClassType.ofInstance(fullname, false);
+                });
+
+        if (dim == 0) {
+            return baseType;
+        }
+
+        return JmmArrayType.of(baseType, dim);
     }
 
 
