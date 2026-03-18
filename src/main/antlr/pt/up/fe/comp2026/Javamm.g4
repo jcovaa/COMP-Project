@@ -20,6 +20,10 @@ FLOAT: 'float';
 BOOL: 'boolean';
 STR: 'String';
 VOID: 'void';
+BYTE: 'byte';
+SHORT: 'short';
+CHAR: 'char';
+LONG: 'long';
 IF: 'if' ;
 ELSE: 'else' ;
 BOOLEAN : 'true' | 'false' ;
@@ -38,7 +42,7 @@ program
     ;
 
 importDecl:
-    IMPORT path += ID ('.' ID)* ';' #ImportStmt
+    IMPORT path += ID ('.' path +=ID)* ';' #ImportStmt
 ;
 
 //package is mandatory
@@ -68,6 +72,10 @@ baseType
     | INT
     | STR
     | VOID
+    | BYTE
+    | SHORT
+    | CHAR
+    | LONG
     | ID
     ;
 
