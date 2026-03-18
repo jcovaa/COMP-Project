@@ -74,6 +74,26 @@ public class JmmSymbolTableBuilder {
         }
         declaredClasses.put(className, fullyQualifiedName);
 
+        var nameToPath = new HashMap<String, String>();
+
+        for (var importDecl : root.getChildren(IMPORT_STMT)) {
+            var importPathList = importDecl.getObjectAsList("path", String.class);
+            var fullImport = String.join(".", importPathList);
+
+            int lastDot = fullImport.lastIndexOf('.');
+            var importPath = (lastDot != -1) ? fullImport.substring(0, lastDot) : "";
+            var importName = (lastDot != -1) ? fullImport.substring(lastDot + 1) : fullImport;
+
+            if (nameToPath.containsKey(importName)) {
+                if (!nameToPath.get(importName).equals(importPath)) {
+                    reports.add(newError(importDecl, "Conflicting import: " + importName + " already imported from " + nameToPath.get(importName)));
+                }
+            } else {
+                nameToPath.put(importName, importPath);
+                imports.add(fullImport);
+            }
+        }
+
 
         var methods = buildMethods(classDecl);
 
@@ -97,7 +117,11 @@ public class JmmSymbolTableBuilder {
         var returnType = TypeUtils.intType();
 
 
-        var params = List.of(new Symbol(TypeUtils.intType(), method.getChildren(PARAM).getFirst().get(JmmAttributes.PARAM.NAME)));
+        //var params = List.of(new Symbol(TypeUtils.intType(), method.getChildren(PARAM).getFirst().get(JmmAttributes.PARAM.NAME)));
+
+        var params = method.getChildren(PARAM).stream()
+                .map(param -> new Symbol(TypeUtils.intType(), param.get(JmmAttributes.PARAM.NAME)))
+                .toList();
 
         System.out.println("[TODO] JmmSymbolTableBuilder.buildMethod(): Assuming all VarDecls are ints, needs to be expanded");
         var locals = method.getChildren(VAR_DECL).stream()

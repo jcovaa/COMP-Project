@@ -37,7 +37,7 @@ program
     ;
 
 importDecl:
-    IMPORT path += ID ('.' ID)* ';' #ImportStmt
+    IMPORT path += ID ('.' path += ID)* ';' #ImportStmt
 ;
 
 //package is mandatory
