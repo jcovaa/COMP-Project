@@ -97,7 +97,11 @@ public class JmmSymbolTableBuilder {
 
         var methods = buildMethods(classDecl);
 
-        var symbolTable = new JmmSymbolTable(imports, fullyQualifiedName, null, Collections.emptyList(), methods, importer);
+        var fields = classDecl.getChildren(VAR_DECL).stream()
+                .map(varDecl -> new Symbol(TypeUtils.convertType(varDecl.getChildren(TYPE).getFirst(), this), varDecl.get(JmmAttributes.VAR_DECL.NAME)))
+                .toList();
+
+        var symbolTable = new JmmSymbolTable(imports, fullyQualifiedName, null, fields, methods, importer);
 
         return new SymbolTableBuilderResult(symbolTable, reports);
     }
@@ -113,20 +117,44 @@ public class JmmSymbolTableBuilder {
     private MethodSymbol buildMethod(JmmNode method) {
         var methodName = method.get("name");
 
-        System.out.println("[TODO] JmmSymbolTableBuilder.buildMethod(): Assuming return type of method is always int, and always has a single int parameter, needs to be expanded");
-        var returnType = TypeUtils.intType();
+
+        var returnType = TypeUtils.convertType(method.getChildren(TYPE).getFirst(), this);
 
 
         //var params = List.of(new Symbol(TypeUtils.intType(), method.getChildren(PARAM).getFirst().get(JmmAttributes.PARAM.NAME)));
 
-        var params = method.getChildren(PARAM).stream()
-                .map(param -> new Symbol(TypeUtils.convertType(param.getChildren(TYPE).getFirst()), param.get(JmmAttributes.PARAM.NAME)))
-                .toList();
+        var paramNames = new HashSet<String>();
+        var params = new ArrayList<Symbol>();
+        for(var paramNode : method.getChildren(PARAM)){
+            String name = paramNode.get(JmmAttributes.PARAM.NAME);
 
-        System.out.println("[TODO] JmmSymbolTableBuilder.buildMethod(): Assuming all VarDecls are ints, needs to be expanded");
-        var locals = method.getChildren(VAR_DECL).stream()
-                .map(varDecl -> new Symbol(TypeUtils.convertType(varDecl.getChildren(TYPE).getFirst()), varDecl.get(JmmAttributes.VAR_DECL.NAME)))
-                .toList();
+            if(!paramNames.add(name)){
+                reports.add(newError(paramNode, "Parameter '" + name + "' is already defined."));
+                continue;
+            }
+
+            var type = TypeUtils.convertType(paramNode.getChildren(TYPE).getFirst(), this);
+            params.add(new Symbol(type, name));
+        }
+
+        var localNames = new HashSet<String>();
+        var locals = new ArrayList<Symbol>();
+        for(var localNode : method.getChildren(VAR_DECL)){
+            String name = localNode.get(JmmAttributes.VAR_DECL.NAME);
+
+            if(!localNames.add(name)){
+                reports.add(newError(localNode, "Local Variable '" + name + "' is already defined."));
+            }
+
+            if(!paramNames.add(name)){
+                reports.add(newError(localNode, "Local Variable '" + name + "' is already defined in a parameter."));
+                continue;
+            }
+
+
+            var type = TypeUtils.convertType(localNode.getChildren(TYPE).getFirst(), this);
+            locals.add(new Symbol(type, name));
+        }
 
         var visibility = Visibility.PACKAGE_PROTECTED;
 
@@ -137,5 +165,23 @@ public class JmmSymbolTableBuilder {
         return new MethodSymbol(methodName, returnType, params, locals, isStatic, visibility);
     }
 
+    public String resolveFullName(String name){
+        if(name.contains(".")){
+            return name;
+        }
+
+        if(declaredClasses.containsKey(name)){
+            return declaredClasses.get(name);
+        }
+
+        for(var imp : imports){
+            if(imp.endsWith("." + name)){
+                return imp;
+            }
+        }
+
+        return this.className.contains(".") ? this.className.substring(0, this.className.lastIndexOf(".")) + "." + name
+                : name;
+    }
 
 }

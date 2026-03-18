@@ -70,7 +70,7 @@ type returns [boolean isArray, int dim]
     @init {$isArray = false; $dim = 0;}
     : base = (DOUBLE | FLOAT | BOOL | INT | STR | VOID | BYTE| SHORT | CHAR | LONG | ID)
         ('[' ']' { $isArray = true; $dim++; })*
-     ;
+    ;
 
 
 methodDecl locals[boolean isStatic=false]
