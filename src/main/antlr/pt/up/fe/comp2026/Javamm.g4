@@ -5,6 +5,7 @@ grammar Javamm;
 }
 
 CLASS : 'class' ;
+EXTENDS : 'extends' ;
 STATIC : 'static' ;
 RETURN : 'return' ;
 PACKAGE: 'package';
@@ -19,6 +20,10 @@ FLOAT: 'float';
 BOOL: 'boolean';
 STR: 'String';
 VOID: 'void';
+BYTE: 'byte';
+SHORT: 'short';
+CHAR: 'char';
+LONG: 'long';
 IF: 'if' ;
 ELSE: 'else' ;
 BOOLEAN : 'true' | 'false' ;
@@ -38,7 +43,7 @@ program
 
 importDecl:
     IMPORT path += ID ('.' path += ID)* ';' #ImportStmt
-;
+    ;
 
 //package is mandatory
 packageDecl
@@ -46,7 +51,7 @@ packageDecl
     ;
 
 classDecl
-    : CLASS name=ID ('extends' extendedClass=ID)?
+    : CLASS name=ID (EXTENDS extendedClass=ID)?
         '{'
         (varDecl | methodDecl)*
         '}' #ClassStmt
@@ -60,17 +65,24 @@ param
     : typeNode = type name=ID
 ;
 
-type
-    : type ('[' ']')('[' ']')* #Array
-    | value=DOUBLE #Double
-    | value=FLOAT #Float
-    | value=BOOL #Boolean
-    | value=INT #Int
-    | value=STR #String
-    | value=VOID #Void
-    | value=ID #Id
+baseType
+    : DOUBLE
+    | FLOAT
+    | BOOL
+    | INT
+    | STR
+    | VOID
+    | BYTE
+    | SHORT
+    | CHAR
+    | LONG
+    | ID
     ;
 
+type
+    : baseType ('['']')+ #ArrayType
+    | baseType #SingleType
+    ;
 
 methodDecl locals[boolean isStatic=false]
     : visibility=(PUBLIC |PROTECTED | PRIVATE)? (STATIC {$isStatic=true;})?
@@ -111,8 +123,8 @@ args
 //checkar ordem
 expr
     : '(' expr ')' #Parentesis
-    | NEW type ('[' expr ']')+  #ArrayDecl
-    | NEW type ('[' ']')+ ('{' args? '}') #ArrayDecl
+    | NEW type ('[' expr ']')+  #NewArray
+    | NEW type ('[' ']')+ ('{' args? '}') #NewArrayInitializer
     | NEW name=ID '(' args? ')' #NewClass
     | expr '[' expr ']' '=' expr  #MultiDimArrayAcess
     | expr '[' expr ']' #ArrayAcess
