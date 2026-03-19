@@ -62,7 +62,8 @@ public class TypeUtils {
                 .map(t -> (JmmType) t)
                 .orElseGet(()->{
                     String fullname = ctx.resolveFullName(name);
-                    return JmmClassType.ofInstance(fullname, false);
+                    boolean isImported = ctx.isImported(name);
+                    return JmmClassType.ofInstance(fullname, isImported);
                 });
 
         if (dim == 0) {
