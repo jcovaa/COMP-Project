@@ -68,12 +68,16 @@ public class JmmSymbolTableBuilder {
         this.className = classDecl.get("name");
         var fullyQualifiedName = packagePath + "." + className;
 
+        String superClassName = null;
+        String superQualifiedName = null;
+
         // Check if className is available
         if (declaredClasses.containsKey(className)) {
             reports.add(newError(root, "'" + className + "' is already defined in this compilation unit"));
         }
         declaredClasses.put(className, fullyQualifiedName);
 
+        //Imports: Check for conflicts and build the list of imports
         var nameToPath = new HashMap<String, String>();
 
         for (var importDecl : root.getChildren(IMPORT_STMT)) {
@@ -94,6 +98,18 @@ public class JmmSymbolTableBuilder {
             }
         }
 
+        if(classDecl.hasAttribute("extendedClass")){
+            superClassName = classDecl.get("extendedClass");
+
+            var extendedClassPath = nameToPath.getOrDefault(superClassName, packagePath);
+
+            if(extendedClassPath == packagePath && !importer.isImplicitImport(superClassName)){
+                reports.add(newError(classDecl, "Extended class '" + superClassName + "' not found among imports"));
+            }
+
+            superQualifiedName = extendedClassPath + "." + superClassName;
+        }
+
 
         var methods = buildMethods(classDecl);
 
@@ -101,7 +117,8 @@ public class JmmSymbolTableBuilder {
                 .map(varDecl -> new Symbol(TypeUtils.convertType(varDecl.getChildren(TYPE).getFirst(), this), varDecl.get(JmmAttributes.VAR_DECL.NAME)))
                 .toList();
 
-        var symbolTable = new JmmSymbolTable(imports, fullyQualifiedName, null, fields, methods, importer);
+
+        var symbolTable = new JmmSymbolTable(imports, fullyQualifiedName, superQualifiedName, fields, methods, importer);
 
         return new SymbolTableBuilderResult(symbolTable, reports);
     }
@@ -182,6 +199,20 @@ public class JmmSymbolTableBuilder {
 
         return this.className.contains(".") ? this.className.substring(0, this.className.lastIndexOf(".")) + "." + name
                 : name;
+    }
+
+    public boolean isImported(String name){
+        if(declaredClasses.containsKey(name)){
+            return false;
+        }
+
+        for(var imp : imports){
+            if(imp.endsWith("." + name)){
+                return true;
+            }
+        }
+
+        return false;
     }
 
 }
