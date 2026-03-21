@@ -46,6 +46,8 @@ public class TypeUtils {
         return JmmPrimitiveType.BOOLEAN;
     }
 
+    public static JmmPrimitiveType voidType() { return JmmPrimitiveType.VOID; }
+
     public JmmType convertType(JmmNode typeNode) {
         assert (TYPE.check(typeNode));
 
@@ -96,6 +98,7 @@ public class TypeUtils {
             case UNARY              -> intType();      // + and - on numbers
             case PARENTESIS         -> getExprType(expr.getChild(0)); // unwrap
             case OBJECT             -> getThisType();
+            case NEW_CLASS          -> JmmClassType.ofInstance(expr.get("name"), false);
             default -> throw new UnsupportedOperationException(
                     "Can't compute type for expression kind '" + expr.getKind() + "'");
         };
