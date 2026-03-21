@@ -15,6 +15,7 @@ public class BooleanCondition extends AnalysisVisitor{
         addVisit(JmmKind.WHILE_STMT,   this::visitWhileStmt);
         addVisit(JmmKind.FOR_STMT,     this::visitForStmt);
         addVisit(JmmKind.DO_WHILE,     this::visitDoWhile);
+        addVisit(JmmKind.RETURN_STMT, this::visitReturnStmt);
     }
 
     private Void visitIfStmt(JmmNode ifStmt, SymbolTable table) {
@@ -49,6 +50,27 @@ public class BooleanCondition extends AnalysisVisitor{
         var children = doWhile.getChildren();
         var condition = children.getLast();
         checkBoolean(condition, table, doWhile);
+
+        return null;
+    }
+    
+    private Void visitReturnStmt(JmmNode returnStmt, SymbolTable table) {
+        if (returnStmt.getNumChildren() == 0) return null;
+
+        var methodDecl = returnStmt.getAncestor(JmmKind.METHOD_DECL).orElse(null);
+        if (methodDecl == null) return null;
+
+        var typeUtils = TypeUtils.with(table);
+        var signature = typeUtils.getMethodDeclSignature(methodDecl);
+
+        var method = table.getMethod(signature).orElseThrow();
+
+        var expectedReturnType = method.returnType();
+
+        if (expectedReturnType.equals(TypeUtils.booleanType())) {
+            var returnExpr = returnStmt.getChild(0);
+            checkBoolean(returnExpr, table, returnStmt);
+        }
 
         return null;
     }
