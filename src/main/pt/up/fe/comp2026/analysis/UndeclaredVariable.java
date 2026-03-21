@@ -60,6 +60,13 @@ public class UndeclaredVariable extends AnalysisVisitor{
 
         var signature = TypeUtils.with(table).getMethodDeclSignature(methodDecl);
 
+        var methodName = signature.name();
+
+        if (methodName.equals("main")) {
+            addReport(newError(returnStmt, "The 'main' method cannot contain a return statement."));
+            return null;
+        }
+
         var method = table.getMethod(signature).orElse(null);
         if (method == null) return null;
 
