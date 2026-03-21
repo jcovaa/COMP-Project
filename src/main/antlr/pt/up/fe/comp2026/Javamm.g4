@@ -127,7 +127,7 @@ expr
     | expr op= ('&&' | '||') expr #BinaryOp
     | value = INTEGER #IntegerLiteral
     | value = BOOLEAN #BooleanLiteral
-    | value=ID #VarRefExpr
+    | value= ID #VarRefExpr
     | op=('+' | '-') expr #Unary
     | op=('++' | '--') value=ID #Increment
     ;

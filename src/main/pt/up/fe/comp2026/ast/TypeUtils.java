@@ -42,6 +42,10 @@ public class TypeUtils {
         return JmmPrimitiveType.INT;
     }
 
+    public static JmmPrimitiveType booleanType() {
+        return JmmPrimitiveType.BOOLEAN;
+    }
+
     public JmmType convertType(JmmNode typeNode) {
         assert (TYPE.check(typeNode));
 
@@ -82,12 +86,36 @@ public class TypeUtils {
      */
     public JmmType getExprType(JmmNode expr) {
         return switch (expr.getKind()) {
-            case INTEGER_LITERAL -> intType();
-            case BINARY_EXPR -> getBinExprType(expr);
-            case VAR_REF_EXPR -> getVarExprType(expr);
-            default ->
-                    throw new UnsupportedOperationException("Can't compute type for expression kind '" + expr.getKind() + "'");
+            case INTEGER_LITERAL    -> intType();
+            case BOOLEAN_LITERAL    -> booleanType();
+            case VAR_REF_EXPR       -> getVarExprType(expr);
+            case BINARY_EXPR        -> getBinExprType(expr);
+            case COMPARE_EXPR       -> getCompareExprType(expr);
+            case BINARY_OP          -> booleanType(); // && and || always return boolean
+            case NEGATION           -> booleanType(); // ! always returns boolean
+            case UNARY              -> intType();      // + and - on numbers
+            case PARENTESIS         -> getExprType(expr.getChild(0)); // unwrap
+            case OBJECT             -> getThisType();
+            default -> throw new UnsupportedOperationException(
+                    "Can't compute type for expression kind '" + expr.getKind() + "'");
         };
+    }
+
+    private JmmType getCompareExprType(JmmNode expr) {
+        JmmNode left  = expr.getChild(0);
+        JmmNode right = expr.getChild(1);
+        JmmType leftType  = getExprType(left);
+        JmmType rightType = getExprType(right);
+
+        if (!leftType.equals(rightType)) {
+            throw new RuntimeException("Type mismatch in comparison: " + leftType + " vs " + rightType);
+        }
+        return booleanType();
+    }
+
+
+    private JmmType getThisType() {
+        return JmmClassType.ofInstance(table.getClassName(), false);
     }
 
 
@@ -98,8 +126,9 @@ public class TypeUtils {
         // Get name of the method
         var methodName = methodDecl.get("name");
 
-        System.out.println("[TODO] TypeUtils.getMethodDeclSignature(): Supporting only methods with a single parameter that is an int, needs to be expanded");
-        var params = List.of(intType());
+        var params = methodDecl.getChildren(PARAM).stream()
+                .map(param -> convertType(param.getChild(0)))
+                .toList();
 
         // Create method signature with method name and types of parameters
         return new Signature(methodName, params);
@@ -119,7 +148,26 @@ public class TypeUtils {
     }
 
     private JmmType getVarExprType(JmmNode varRefExpr) {
-        System.out.println("[TODO] TypeUtils.getVarExprType(): Implement type inference for VarExpr. You will need to determine in which method the VarRef is and use the symbol table");
+        var value = varRefExpr.get("value");
+
+        var methodDecl = varRefExpr.getAncestor(JmmKind.METHOD_DECL).orElse(null);
+        if (methodDecl == null) return intType();
+
+        var signature = getMethodDeclSignature(methodDecl);
+        var method = table.getMethod(signature).orElse(null);
+        if (method == null) return intType();
+
+        var param = method.getParameter(value);
+        if (param.isPresent()) return param.get().type();
+
+        var local = method.getLocalVariable(value);
+        if (local.isPresent()) return local.get().type();
+
+        var field = table.getFields().stream()
+                .filter(f -> f.name().equals(value))
+                .findFirst();
+        if (field.isPresent()) return field.get().type();
+
         return intType();
     }
 
