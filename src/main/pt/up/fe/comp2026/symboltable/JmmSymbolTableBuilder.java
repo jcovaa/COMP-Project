@@ -98,7 +98,7 @@ public class JmmSymbolTableBuilder {
 
             var extendedClassPath = nameToPath.getOrDefault(superClassName, packagePath);
 
-            if(extendedClassPath == packagePath && !importer.isImplicitImport(superClassName)){
+            if(Objects.equals(extendedClassPath, packagePath) && !importer.isImplicitImport(superClassName)){
                 reports.add(newError(classDecl, "Extended class '" + superClassName + "' not found among imports"));
             }
 
