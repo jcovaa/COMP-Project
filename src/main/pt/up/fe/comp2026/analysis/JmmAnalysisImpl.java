@@ -28,7 +28,9 @@ public class JmmAnalysisImpl implements JmmAnalysis {
      */
     private List<AnalysisPass> buildPasses(SymbolTable table) {
         return List.of(
-            new IdentifierCheck(), new BooleanCondition()
+            new IdentifierCheck(),
+            new OperationTypeCheck(),
+            new BooleanCondition()
         );
     }
 
