@@ -57,11 +57,16 @@ public class TypeUtils {
         var baseType = JmmPrimitiveType.fromString(name)
                 .map(t -> (JmmType) t)
                 .orElseGet(() -> {
-                    var fqn = table.getImportedFullyQualifiedName(name)
-                            .orElse(name.equals(table.getClassName())
-                                ? table.getFullyQualifiedName()
-                            : name);
-                    return JmmClassType.ofInstance(fqn, table.getImportNames().contains(name));
+                    var explicitImport = table.getImportedFullyQualifiedName(name);
+                    var implicitImport = table.getImplicitImport(name).map(SymbolTable::getFullyQualifiedName);
+                    var isOwnClass = name.equals(table.getClassName()) || name.equals(table.getFullyQualifiedName());
+
+                    var fqn = explicitImport
+                            .or(() -> implicitImport)
+                            .orElse(isOwnClass ? table.getFullyQualifiedName() : name);
+
+                    boolean isImported = explicitImport.isPresent() || implicitImport.isPresent();
+                    return JmmClassType.ofInstance(fqn, isImported);
                 });
 
         return dim == 0 ? baseType : JmmArrayType.of(baseType, dim);
@@ -124,15 +129,13 @@ public class TypeUtils {
         JmmType leftType  = getExprType(left);
         JmmType rightType = getExprType(right);
 
-        if (!leftType.equals(rightType)) {
-            throw new RuntimeException("Type mismatch in comparison: " + leftType + " vs " + rightType);
-        }
+        if (leftType == null || rightType == null) return null;
         return booleanType();
     }
 
 
     private JmmType getThisType() {
-        return JmmClassType.ofInstance(table.getClassName(), false);
+        return JmmClassType.ofInstance(table.getFullyQualifiedName(), false);
     }
 
 
@@ -168,11 +171,11 @@ public class TypeUtils {
         var value = varRefExpr.get("value");
 
         var methodDecl = varRefExpr.getAncestor(JmmKind.METHOD_DECL).orElse(null);
-        if (methodDecl == null) return intType();
+        if (methodDecl == null) return null;
 
         var signature = getMethodDeclSignature(methodDecl);
         var method = table.getMethod(signature).orElse(null);
-        if (method == null) return intType();
+        if (method == null) return null;
 
         var param = method.getParameter(value);
         if (param.isPresent()) return param.get().type();
@@ -185,26 +188,35 @@ public class TypeUtils {
                 .findFirst();
         if (field.isPresent()) return field.get().type();
 
-        throw new RuntimeException("Unknown local variable '" + value + "'");
+        var explicitImport = table.getImportedFullyQualifiedName(value);
+        if (explicitImport.isPresent()) {
+            return JmmClassType.ofInstance(explicitImport.get(), true);
+        }
+
+        var implicitImport = table.getImplicitImport(value);
+        if (implicitImport.isPresent()) {
+            return JmmClassType.ofInstance(implicitImport.get().getFullyQualifiedName(), true);
+        }
+
+        return null;
     }
 
     private JmmType getNewClassType(JmmNode newClass) {
         var name = newClass.get("name");
 
-        if (name.equals(table.getClassName())) {
+        if (name.equals(table.getClassName()) || name.equals(table.getFullyQualifiedName())) {
             return JmmClassType.ofInstance(table.getFullyQualifiedName(), false);
         }
 
-        var matchingImport = table.getImports().stream()
-                .filter(imp -> imp.endsWith("." + name))
-                .findFirst();
-
-        if (matchingImport.isPresent()) {
-            return JmmClassType.ofInstance(matchingImport.get(), true);
+        var explicitImport = table.getImportedFullyQualifiedName(name);
+        if (explicitImport.isPresent()) {
+            return JmmClassType.ofInstance(explicitImport.get(), true);
         }
 
         var implicit = table.getImplicitImport(name);
-        return implicit.map(symbolTable -> JmmClassType.ofInstance(symbolTable.getFullyQualifiedName(), true)).orElseGet(() -> JmmClassType.ofInstance(name, false));
+        return implicit
+                .<JmmType>map(symbolTable -> JmmClassType.ofInstance(symbolTable.getFullyQualifiedName(), true))
+                .orElseGet(() -> JmmClassType.ofInstance(name, false));
 
     }
 
@@ -218,7 +230,7 @@ public class TypeUtils {
     private JmmType getArrayAccessType(JmmNode arrayAccess) {
         var arrayType = getExprType(arrayAccess.getChild(0));
         if (!(arrayType instanceof JmmArrayType(JmmType itemType, int dimension))) {
-            return intType();
+            return null;
         }
 
         if (dimension > 1) {
@@ -233,7 +245,7 @@ public class TypeUtils {
         return table.getMethods(methodName).stream()
                 .findFirst()
                 .map(MethodSymbol::returnType)
-                .orElse(intType());
+                .orElse(null);
     }
 
     private JmmType getMethodCallType(JmmNode methodCall) {
@@ -241,23 +253,43 @@ public class TypeUtils {
 
         var targetType = getExprType(methodCall.getChild(0));
 
-        if (targetType == null) return intType();
+        if (targetType == null) return null;
 
-        if (targetType instanceof JmmClassType classType && classType.name().equals(table.getClassName())) {
-            return table.getMethods(methodName).stream()
-                    .findFirst()
-                    .map(MethodSymbol::returnType)
-                    .orElse(intType());
+        if (!(targetType instanceof JmmClassType classType)) {
+            return null;
         }
 
-        if (targetType instanceof JmmClassType classType) {
-            var importedTable = table.getImportedSymbolTable(classType.name());
-            return importedTable.flatMap(t -> t.getMethods(methodName).stream().findFirst())
-                    .map(MethodSymbol::returnType)
-                    .orElse(intType());
+        var className = classType.name();
+        var isCurrentClass = className.equals(table.getClassName()) || className.equals(table.getFullyQualifiedName());
+
+        if (isCurrentClass) {
+            var method = table.getMethods(methodName).stream().findFirst();
+            if (method.isPresent()) return method.get().returnType();
+
+            // Grammar reuses METHOD_CALL for both obj.member and obj.method().
+            if (methodCall.getNumChildren() == 1) {
+                var field = table.getField(methodName);
+                if (field.isPresent()) return field.get().type();
+            }
+
+            return null;
         }
 
-        return intType();
+        var importedTable = table.getImportedSymbolTable(className)
+                .or(() -> table.getImportedFullyQualifiedName(className).flatMap(table::getImportedSymbolTable));
+
+        if (importedTable.isPresent()) {
+            var imported = importedTable.get();
+            var method = imported.getMethods(methodName).stream().findFirst();
+            if (method.isPresent()) return method.get().returnType();
+
+            if (methodCall.getNumChildren() == 1) {
+                var field = imported.getField(methodName);
+                if (field.isPresent()) return field.get().type();
+            }
+        }
+
+        return null;
     }
 
 }
