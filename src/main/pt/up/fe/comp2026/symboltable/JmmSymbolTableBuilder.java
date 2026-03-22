@@ -21,6 +21,7 @@ public class JmmSymbolTableBuilder {
     private final JmmNode root;
     private final Importer importer;
     public String className;
+    private String packageName;
     private final List<Report> reports;
     private final List<String> imports;
     private final Map<String, String> declaredClasses;
@@ -56,6 +57,7 @@ public class JmmSymbolTableBuilder {
         var packageDecl = root.getChildren(PACKAGE_DECL).getFirst();
         var packagePathList = packageDecl.getObjectAsList("path", String.class);
         var packagePath = String.join(".", packagePathList);
+        this.packageName = packagePath;
 
         var classDecl = root.getObject("classNode", JmmNode.class);
         SpecsCheck.checkArgument(CLASS_DECL.check(classDecl), () -> "Expected a class declaration: " + classDecl);
@@ -79,6 +81,11 @@ public class JmmSymbolTableBuilder {
             var importPathList = importDecl.getObjectAsList("path", String.class);
             var fullImport = String.join(".", importPathList);
 
+            if (!importer.inClassPath(fullImport)) {
+                reports.add(newError(importDecl, "Imported class '" + fullImport + "' does not exist in classpath"));
+                continue;
+            }
+
             int lastDot = fullImport.lastIndexOf('.');
             var importPath = (lastDot != -1) ? fullImport.substring(0, lastDot) : "";
             var importName = (lastDot != -1) ? fullImport.substring(lastDot + 1) : fullImport;
@@ -96,21 +103,34 @@ public class JmmSymbolTableBuilder {
         if(classDecl.hasAttribute("extendedClass")){
             superClassName = classDecl.get("extendedClass");
 
-            var extendedClassPath = nameToPath.getOrDefault(superClassName, packagePath);
-
-            if(Objects.equals(extendedClassPath, packagePath) && !importer.isImplicitImport(superClassName)){
+            if (nameToPath.containsKey(superClassName)) {
+                superQualifiedName = nameToPath.get(superClassName) + "." + superClassName;
+            } else if (importer.isImplicitImport(superClassName)) {
+                superQualifiedName = importer.loadImplicit(superClassName)
+                        .map(Class::getName)
+                        .orElse(superClassName);
+            } else {
                 reports.add(newError(classDecl, "Extended class '" + superClassName + "' not found among imports"));
+                superQualifiedName = packagePath + "." + superClassName;
             }
-
-            superQualifiedName = extendedClassPath + "." + superClassName;
         }
 
 
         var methods = buildMethods(classDecl);
 
-        var fields = classDecl.getChildren(VAR_DECL).stream()
-                .map(varDecl -> new Symbol(TypeUtils.convertType(varDecl.getChildren(TYPE).getFirst(), this), varDecl.get(JmmAttributes.VAR_DECL.NAME)))
-                .toList();
+        var fieldNames = new HashSet<String>();
+        var fields = new ArrayList<Symbol>();
+        for (var varDecl : classDecl.getChildren(VAR_DECL)) {
+            var fieldName = varDecl.get(JmmAttributes.VAR_DECL.NAME);
+            if (!fieldNames.add(fieldName)) {
+                reports.add(newError(varDecl, "Field '" + fieldName + "' is already defined."));
+                continue;
+            }
+
+            fields.add(new Symbol(
+                    TypeUtils.convertType(varDecl.getChildren(TYPE).getFirst(), this),
+                    fieldName));
+        }
 
 
         var symbolTable = new JmmSymbolTable(imports, fullyQualifiedName, superQualifiedName, fields, methods, importer);
@@ -158,7 +178,7 @@ public class JmmSymbolTableBuilder {
                 reports.add(newError(localNode, "Local Variable '" + name + "' is already defined."));
             }
 
-            if(!paramNames.add(name)){
+            if(paramNames.contains(name)){
                 reports.add(newError(localNode, "Local Variable '" + name + "' is already defined in a parameter."));
                 continue;
             }
@@ -192,8 +212,7 @@ public class JmmSymbolTableBuilder {
             }
         }
 
-        return this.className.contains(".") ? this.className.substring(0, this.className.lastIndexOf(".")) + "." + name
-                : name;
+        return (packageName == null || packageName.isBlank()) ? name : packageName + "." + name;
     }
 
     public boolean isImported(String name){
