@@ -7,6 +7,11 @@ import pt.up.fe.comp.jmm.analysis.table.type.JmmType;
 import pt.up.fe.comp.jmm.analysis.table.type.impls.JmmClassType;
 import pt.up.fe.comp.jmm.ast.JmmNode;
 import pt.up.fe.comp2026.ast.TypeUtils;
+import pt.up.fe.comp2026.symboltable.JmmSymbolTable;
+
+import java.util.HashSet;
+import java.util.Optional;
+import java.util.Set;
 
 import static pt.up.fe.comp2026.jmm.ast.JmmKind.*;
 
@@ -54,16 +59,76 @@ public class AssignmentTypeCheck extends AnalysisVisitor {
         return null;
     }
 
-    // checks direct equality plus the extends relationship
     private boolean isCompatible(JmmType target, JmmType source, SymbolTable table) {
         if (target.equals(source)) return true;
 
-        // e.g. Animal a = new Dog() is valid if Dog extends Animal
-        if (target instanceof JmmClassType && source instanceof JmmClassType) {
-            var superName = table.getSuperFullyQualifiedName();
-            return superName != null && superName.equals(((JmmClassType) target).name());
+        if (target instanceof JmmClassType targetClass && source instanceof JmmClassType sourceClass) {
+            var targetName = normalizeClassName(targetClass.name(), table);
+            var sourceName = normalizeClassName(sourceClass.name(), table);
+
+            if (targetName.equals(sourceName)) return true;
+
+            return isSubtypeOf(sourceName, targetName, table);
         }
 
         return false;
+    }
+
+    private String normalizeClassName(String className, SymbolTable table) {
+        if (className.equals(table.getClassName())) {
+            return table.getFullyQualifiedName();
+        }
+
+        if (className.equals(table.getFullyQualifiedName())) {
+            return className;
+        }
+
+        var explicitImport = table.getImportedFullyQualifiedName(className);
+        if (explicitImport.isPresent()) {
+            return explicitImport.get();
+        }
+
+        var implicitImport = ((JmmSymbolTable) table).getImplicitImport(className)
+                .map(SymbolTable::getFullyQualifiedName);
+
+        return implicitImport.orElse(className);
+    }
+
+    private boolean isSubtypeOf(String sourceClassName, String targetClassName, SymbolTable table) {
+        var visited = new HashSet<String>();
+        Optional<SymbolTable> current = resolveClassTable(sourceClassName, table);
+
+        while (current.isPresent()) {
+            var currentTable = current.get();
+            var superClass = currentTable.getSuperFullyQualifiedName();
+
+            if (superClass == null) {
+                return false;
+            }
+
+            if (superClass.equals(targetClassName)) {
+                return true;
+            }
+
+            if (!visited.add(superClass)) {
+                return false;
+            }
+
+            current = resolveClassTable(superClass, table);
+        }
+
+        return false;
+    }
+
+    private Optional<SymbolTable> resolveClassTable(String className, SymbolTable table) {
+        if (className.equals(table.getFullyQualifiedName())) {
+            return Optional.of(table);
+        }
+
+        var jmmTable = (JmmSymbolTable) table;
+
+        return jmmTable.getImportedSymbolTable(className)
+                .or(() -> table.getImportedFullyQualifiedName(className).flatMap(jmmTable::getImportedSymbolTable))
+                .or(() -> jmmTable.getImplicitImport(className));
     }
 }
