@@ -117,8 +117,8 @@ expr
     | NEW name=ID '(' args? ')' #NewClass
     | expr '[' expr ']' '=' expr  #MultiDimArrayAcess
     | expr '[' expr ']' #ArrayAcess
-    | ID '(' args? ')' #FunctionCall
-    | expr '.' ID ('(' args? ')')? #MethodCall
+    | name=ID '(' args? ')' #FunctionCall
+    | expr '.' name=ID ('(' args? ')')? #MethodCall
     | value=THIS #Object //rever
     | value='!' expr #Negation
     | expr op= ('*' | '/' | '%') expr #BinaryExpr

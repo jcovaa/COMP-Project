@@ -49,13 +49,6 @@ public class TypeUtils {
     public static JmmPrimitiveType voidType() { return JmmPrimitiveType.VOID; }
 
     public JmmType convertType(JmmNode typeNode) {
-        /*assert (TYPE.check(typeNode));
-
-        System.out.println("[TODO] TypeUtils.convertType(): Implement for classes and arrays");
-        var name = typeNode.get(JmmAttributes.TYPE.BASE);
-
-        return JmmPrimitiveType.fromString(name).orElseThrow();*/
-
         assert (TYPE.check(typeNode));
 
         var name = typeNode.get(JmmAttributes.TYPE.BASE);
@@ -63,13 +56,15 @@ public class TypeUtils {
 
         var baseType = JmmPrimitiveType.fromString(name)
                 .map(t -> (JmmType) t)
-                .orElseGet(() -> JmmClassType.ofInstance(name, false));
+                .orElseGet(() -> {
+                    var fqn = table.getImportedFullyQualifiedName(name)
+                            .orElse(name.equals(table.getClassName())
+                                ? table.getFullyQualifiedName()
+                            : name);
+                    return JmmClassType.ofInstance(fqn, table.getImportNames().contains(name));
+                });
 
-        if (dim > 0) {
-            return JmmArrayType.of(baseType, dim);
-        }
-
-        return baseType;
+        return dim == 0 ? baseType : JmmArrayType.of(baseType, dim);
     }
 
     public static JmmType convertType(JmmNode typeNode, JmmSymbolTableBuilder ctx) {
@@ -103,7 +98,7 @@ public class TypeUtils {
      */
     public JmmType getExprType(JmmNode expr) {
         return switch (expr.getKind()) {
-            case INTEGER_LITERAL    -> intType();
+            case INTEGER_LITERAL, INCREMENT -> intType();
             case BOOLEAN_LITERAL    -> booleanType();
             case VAR_REF_EXPR       -> getVarExprType(expr);
             case BINARY_EXPR        -> getBinExprType(expr);
@@ -113,7 +108,11 @@ public class TypeUtils {
             case UNARY              -> intType();      // + and - on numbers
             case PARENTESIS         -> getExprType(expr.getChild(0)); // unwrap
             case OBJECT             -> getThisType();
-            case NEW_CLASS          -> JmmClassType.ofInstance(expr.get("name"), false);
+            case NEW_CLASS          -> getNewClassType(expr);
+            case NEW_ARRAY          -> getNewArrayType(expr);
+            case ARRAY_ACESS        -> getArrayAccessType(expr);
+            case METHOD_CALL        -> getMethodCallType(expr);
+            case FUNCTION_CALL      -> getFunctionCallType(expr);
             default -> throw new UnsupportedOperationException(
                     "Can't compute type for expression kind '" + expr.getKind() + "'");
         };
@@ -159,7 +158,7 @@ public class TypeUtils {
         String operator = binaryExpr.get("op");
 
         return switch (operator) {
-            case "+", "*" -> intType();
+            case "+", "-", "*", "/", "%" -> intType();
             default ->
                     throw new RuntimeException("Unknown operator '" + operator + "' of expression '" + binaryExpr + "'");
         };
@@ -185,6 +184,78 @@ public class TypeUtils {
                 .filter(f -> f.name().equals(value))
                 .findFirst();
         if (field.isPresent()) return field.get().type();
+
+        throw new RuntimeException("Unknown local variable '" + value + "'");
+    }
+
+    private JmmType getNewClassType(JmmNode newClass) {
+        var name = newClass.get("name");
+
+        if (name.equals(table.getClassName())) {
+            return JmmClassType.ofInstance(table.getFullyQualifiedName(), false);
+        }
+
+        var matchingImport = table.getImports().stream()
+                .filter(imp -> imp.endsWith("." + name))
+                .findFirst();
+
+        if (matchingImport.isPresent()) {
+            return JmmClassType.ofInstance(matchingImport.get(), true);
+        }
+
+        var implicit = table.getImplicitImport(name);
+        return implicit.map(symbolTable -> JmmClassType.ofInstance(symbolTable.getFullyQualifiedName(), true)).orElseGet(() -> JmmClassType.ofInstance(name, false));
+
+    }
+
+    private JmmType getNewArrayType(JmmNode newArray) {
+        var typeNode = newArray.getChildren(TYPE).getFirst();
+        var baseType = convertType(typeNode);
+        int dim = Math.max(1, typeNode.getInteger("dim", 1));
+        return JmmArrayType.of(baseType, dim);
+    }
+
+    private JmmType getArrayAccessType(JmmNode arrayAccess) {
+        var arrayType = getExprType(arrayAccess.getChild(0));
+        if (!(arrayType instanceof JmmArrayType(JmmType itemType, int dimension))) {
+            return intType();
+        }
+
+        if (dimension > 1) {
+            return JmmArrayType.of(itemType, dimension - 1);
+        }
+        return itemType;
+    }
+
+    private JmmType getFunctionCallType(JmmNode functionCall) {
+        var methodName = functionCall.get("name");
+
+        return table.getMethods(methodName).stream()
+                .findFirst()
+                .map(MethodSymbol::returnType)
+                .orElse(intType());
+    }
+
+    private JmmType getMethodCallType(JmmNode methodCall) {
+        var methodName = methodCall.get("name");
+
+        var targetType = getExprType(methodCall.getChild(0));
+
+        if (targetType == null) return intType();
+
+        if (targetType instanceof JmmClassType classType && classType.name().equals(table.getClassName())) {
+            return table.getMethods(methodName).stream()
+                    .findFirst()
+                    .map(MethodSymbol::returnType)
+                    .orElse(intType());
+        }
+
+        if (targetType instanceof JmmClassType classType) {
+            var importedTable = table.getImportedSymbolTable(classType.name());
+            return importedTable.flatMap(t -> t.getMethods(methodName).stream().findFirst())
+                    .map(MethodSymbol::returnType)
+                    .orElse(intType());
+        }
 
         return intType();
     }
