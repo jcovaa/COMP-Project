@@ -47,7 +47,7 @@ public class OperationTypeCheck extends AnalysisVisitor {
 
         if (left == null || right == null) return null;
 
-        if (!left.equals(TypeUtils.intType()) || !right.equals(TypeUtils.intType())) {
+        if (!left.equals(TypeUtils.booleanType()) || !right.equals(TypeUtils.booleanType())) {
             addReport(newError(node, "Logical operands '&&'/'||' must be boolean, got '" + left + "' and '" + right + "'."));
         }
 
