@@ -30,6 +30,8 @@ public class JmmAnalysisImpl implements JmmAnalysis {
         return List.of(
             new IdentifierCheck(),
             new OperationTypeCheck(),
+            new AssignmentTypeCheck(),
+            new ThisCheck(),
             new BooleanCondition()
         );
     }
