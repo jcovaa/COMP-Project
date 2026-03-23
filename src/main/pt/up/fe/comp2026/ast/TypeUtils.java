@@ -215,7 +215,7 @@ public class TypeUtils {
 
         var implicit = table.getImplicitImport(name);
         return implicit
-                .<JmmType>map(symbolTable -> JmmClassType.ofInstance(symbolTable.getFullyQualifiedName(), true))
+                .<JmmType>map(symbolTable -> JmmClassType.ofInstance(symbolTable.getFullyQualifiedName(), false))
                 .orElseGet(() -> JmmClassType.ofInstance(name, false));
 
     }

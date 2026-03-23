@@ -212,6 +212,12 @@ public class JmmSymbolTableBuilder {
             }
         }
 
+        if (importer.isImplicitImport(name)){
+            return importer.loadImplicit(name)
+                    .map(Class::getName)
+                    .orElse(name);
+        }
+
         return (packageName == null || packageName.isBlank()) ? name : packageName + "." + name;
     }
 

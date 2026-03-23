@@ -27,7 +27,8 @@ public class AssignmentTypeCheck extends AnalysisVisitor {
 
     private Void visitMethodDecl(JmmNode method, SymbolTable table) {
         var signature = TypeUtils.with(table).getMethodDeclSignature(method);
-        currentMethod = table.getMethod(signature).orElseThrow();
+        currentMethod = table.getMethod(signature).orElse(null);
+        if (currentMethod == null)return null;
         return null;
     }
 
