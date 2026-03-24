@@ -63,7 +63,8 @@ public class BooleanCondition extends AnalysisVisitor{
         var typeUtils = TypeUtils.with(table);
         var signature = typeUtils.getMethodDeclSignature(methodDecl);
 
-        var method = table.getMethod(signature).orElseThrow();
+        var method = table.getMethod(signature).orElse(null);
+        if(method == null) return null;
 
         var expectedReturnType = method.returnType();
 

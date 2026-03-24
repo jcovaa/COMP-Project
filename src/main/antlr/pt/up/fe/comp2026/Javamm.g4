@@ -114,7 +114,7 @@ expr
     : '(' expr ')' #Parentesis
     | NEW type ('[' expr ']')+  #NewArray
     | NEW type ('[' ']')+ ('{' args? '}') #NewArrayInitializer
-    | NEW name=ID '(' args? ')' #NewClass
+    | NEW name=(ID | STR) '(' args? ')' #NewClass
     | expr '[' expr ']' '=' expr  #MultiDimArrayAcess
     | expr '[' expr ']' #ArrayAcess
     | name=ID '(' args? ')' #FunctionCall
