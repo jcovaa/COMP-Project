@@ -3,6 +3,7 @@ package pt.up.fe.comp2026.analysis;
 import pt.up.fe.comp.jmm.analysis.table.MethodSymbol;
 import pt.up.fe.comp.jmm.analysis.table.SymbolTable;
 import pt.up.fe.comp.jmm.ast.JmmNode;
+import pt.up.fe.comp2026.ast.TypeUtils;
 import pt.up.fe.comp2026.symboltable.JmmSymbolTable;
 import pt.up.fe.comp2026.symboltable.JmmSymbolTableBuilder;
 
@@ -34,25 +35,6 @@ public class Calls extends AnalysisVisitor{
 
         if(methodFound == null) {
 
-            if(!calledMethod.getChildren().isEmpty()){
-                JmmNode possibleObject = calledMethod.getChildren().getFirst();
-                if(possibleObject.hasAttribute("value")){
-                    String objName = possibleObject.get("value");
-                    var fullyQualified = table.getImportedFullyQualifiedName(objName);
-                    if (fullyQualified.isPresent()) {
-
-                        return null;
-                    }
-                }
-            }
-
-
-            var superClassName = table.getSuper();
-            if (superClassName != null) {
-
-                return null;
-            }
-
             addReport(newError(calledMethod,
                     "Method '" + calledMethodName + "' not found in class '" + table.getClassName() + "'."));
 
@@ -61,9 +43,11 @@ public class Calls extends AnalysisVisitor{
 
         // Parameters of the Called Method
         var argsNodes = calledMethod.getChildren(ARGS);
+        JmmNode argPassed = null;
         int argsPassedCount = 0;
         if (!argsNodes.isEmpty()) {
-            argsPassedCount = argsNodes.getFirst().getNumChildren();
+            argPassed = argsNodes.getFirst();
+            argsPassedCount = argPassed.getNumChildren();
         }
 
         // Parameters of Real Function
@@ -74,6 +58,19 @@ public class Calls extends AnalysisVisitor{
             addReport(newError(calledMethod, "method called with wrong number of Args"));
         }
 
+
+        for(int i = 0; i < trueArgsSize; i++){
+            var realArg = trueArgs.get(i);
+            var realArgType = realArg.type();
+
+            var passedArg = argPassed.getChildren().get(i);
+            var passedArgType = TypeUtils.with(table).getExprType(passedArg);
+
+            if(!realArgType.equals(passedArgType)){
+                addReport(newError(calledMethod, "method called with wrong type of Args"));
+            }
+
+        }
 
         return null;
 
