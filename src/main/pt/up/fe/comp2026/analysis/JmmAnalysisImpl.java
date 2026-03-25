@@ -12,6 +12,7 @@ import pt.up.fe.comp2026.symboltable.JmmSymbolTableBuilder;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.locks.Condition;
 
 /**
  * Implementation of the semantic analysis stage.
@@ -27,7 +28,12 @@ public class JmmAnalysisImpl implements JmmAnalysis {
      */
     private List<AnalysisPass> buildPasses(SymbolTable table) {
         return List.of(
-                // TODO: Add your analysis passes here
+                new IdentifierCheck(),
+                new OperationTypeCheck(),
+                new AssignmentTypeCheck(),
+                new ThisCheck(),
+                new BooleanCondition(),
+                new Calls()
         );
     }
 

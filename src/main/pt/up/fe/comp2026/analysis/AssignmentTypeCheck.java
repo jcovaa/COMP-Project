@@ -1,0 +1,155 @@
+package pt.up.fe.comp2026.analysis;
+
+import pt.up.fe.comp.jmm.analysis.table.MethodSymbol;
+import pt.up.fe.comp.jmm.analysis.table.Symbol;
+import pt.up.fe.comp.jmm.analysis.table.SymbolTable;
+import pt.up.fe.comp.jmm.analysis.table.type.JmmType;
+import pt.up.fe.comp.jmm.analysis.table.type.impls.JmmClassType;
+import pt.up.fe.comp.jmm.ast.JmmNode;
+import pt.up.fe.comp2026.ast.TypeUtils;
+import pt.up.fe.comp2026.symboltable.JmmSymbolTable;
+
+import java.util.HashSet;
+import java.util.Optional;
+import java.util.Set;
+
+import static pt.up.fe.comp2026.jmm.ast.JmmKind.*;
+
+public class AssignmentTypeCheck extends AnalysisVisitor {
+
+    private MethodSymbol currentMethod;
+
+    @Override
+    protected void buildVisitor() {
+        addVisit(METHOD_DECL, this::visitMethodDecl);
+        addVisit(VAR_DECL, this::visitVarDecl);
+        addVisit(ASSIGN_STMT, this::visitAssignStmt);
+    }
+
+    private Void visitMethodDecl(JmmNode method, SymbolTable table) {
+        var signature = TypeUtils.with(table).getMethodDeclSignature(method);
+        currentMethod = table.getMethod(signature).orElse(null);
+        if (currentMethod == null)return null;
+        return null;
+    }
+
+    private Void visitVarDecl(JmmNode node, SymbolTable table) {
+        var tu = TypeUtils.with(table);
+
+        var typeNode = node.getObject("typeNode", JmmNode.class);
+        var lhsType = tu.convertType(typeNode);
+
+        JmmNode initExpr = node.getNumChildren() > 1 ? node.getChild(1) : null;
+        if (initExpr == null) return null;
+
+        var rhsType = tu.getExprType(initExpr);
+        if (rhsType == null) return null;
+
+        if (!isCompatible(lhsType, rhsType, table))
+            addReport(newError(node,
+                    "Cannot assign'" + rhsType + "' to '" + lhsType + "'."));
+
+        return null;
+    }
+
+    private Void visitAssignStmt(JmmNode node, SymbolTable table) {
+        var tu = TypeUtils.with(table);
+        var varName = node.get("var");
+
+        // resolve LHS type — params and locals first, then fields
+        JmmType lhsType = null;
+        if (currentMethod != null) {
+            lhsType = currentMethod.getParameter(varName)
+                    .or(() -> currentMethod.getLocalVariable(varName))
+                    .map(Symbol::type)
+                    .orElse(null);
+        }
+        if (lhsType == null)
+            lhsType = table.getField(varName).map(Symbol::type).orElse(null);
+
+        // undeclared — IdentifierCheck already reported it
+        if (lhsType == null) return null;
+
+        var rhsType = tu.getExprType(node.getChild(0));
+        if (rhsType == null) return null;
+
+        if (!isCompatible(lhsType, rhsType, table))
+            addReport(newError(node,
+                    "Cannot assign '" + rhsType + "' to '" + lhsType + "'."));
+
+        return null;
+    }
+
+    private boolean isCompatible(JmmType target, JmmType source, SymbolTable table) {
+        if (target.equals(source)) return true;
+
+        if (target instanceof JmmClassType targetClass && source instanceof JmmClassType sourceClass) {
+            var targetName = normalizeClassName(targetClass.name(), table);
+            var sourceName = normalizeClassName(sourceClass.name(), table);
+
+            if (targetName.equals(sourceName)) return true;
+
+            return isSubtypeOf(sourceName, targetName, table);
+        }
+
+        return false;
+    }
+
+    private String normalizeClassName(String className, SymbolTable table) {
+        if (className.equals(table.getClassName())) {
+            return table.getFullyQualifiedName();
+        }
+
+        if (className.equals(table.getFullyQualifiedName())) {
+            return className;
+        }
+
+        var explicitImport = table.getImportedFullyQualifiedName(className);
+        if (explicitImport.isPresent()) {
+            return explicitImport.get();
+        }
+
+        var implicitImport = ((JmmSymbolTable) table).getImplicitImport(className)
+                .map(SymbolTable::getFullyQualifiedName);
+
+        return implicitImport.orElse(className);
+    }
+
+    private boolean isSubtypeOf(String sourceClassName, String targetClassName, SymbolTable table) {
+        var visited = new HashSet<String>();
+        Optional<SymbolTable> current = resolveClassTable(sourceClassName, table);
+
+        while (current.isPresent()) {
+            var currentTable = current.get();
+            var superClass = currentTable.getSuperFullyQualifiedName();
+
+            if (superClass == null) {
+                return false;
+            }
+
+            if (superClass.equals(targetClassName)) {
+                return true;
+            }
+
+            if (!visited.add(superClass)) {
+                return false;
+            }
+
+            current = resolveClassTable(superClass, table);
+        }
+
+        return false;
+    }
+
+    private Optional<SymbolTable> resolveClassTable(String className, SymbolTable table) {
+        if (className.equals(table.getFullyQualifiedName())) {
+            return Optional.of(table);
+        }
+
+        var jmmTable = (JmmSymbolTable) table;
+
+        return jmmTable.getImportedSymbolTable(className)
+                .or(() -> table.getImportedFullyQualifiedName(className).flatMap(jmmTable::getImportedSymbolTable))
+                .or(() -> jmmTable.getImplicitImport(className));
+    }
+}

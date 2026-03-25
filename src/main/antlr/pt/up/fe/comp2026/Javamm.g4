@@ -114,11 +114,11 @@ expr
     : '(' expr ')' #Parentesis
     | NEW type ('[' expr ']')+  #NewArray
     | NEW type ('[' ']')+ ('{' args? '}') #NewArrayInitializer
-    | NEW name=ID '(' args? ')' #NewClass
+    | NEW name=(ID | STR) '(' args? ')' #NewClass
     | expr '[' expr ']' '=' expr  #MultiDimArrayAcess
     | expr '[' expr ']' #ArrayAcess
-    | ID '(' args? ')' #FunctionCall
-    | expr '.' ID ('(' args? ')')? #MethodCall
+    | name=ID '(' args? ')' #FunctionCall
+    | expr '.' name=ID ('(' args? ')')? #MethodCall
     | value=THIS #Object //rever
     | value='!' expr #Negation
     | expr op= ('*' | '/' | '%') expr #BinaryExpr
@@ -127,7 +127,7 @@ expr
     | expr op= ('&&' | '||') expr #BinaryOp
     | value = INTEGER #IntegerLiteral
     | value = BOOLEAN #BooleanLiteral
-    | value=ID #VarRefExpr
+    | value= ID #VarRefExpr
     | op=('+' | '-') expr #Unary
     | op=('++' | '--') value=ID #Increment
     ;
