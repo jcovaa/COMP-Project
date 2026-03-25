@@ -3,6 +3,7 @@ package pt.up.fe.comp2026.analysis;
 import pt.up.fe.comp.jmm.analysis.table.MethodSymbol;
 import pt.up.fe.comp.jmm.analysis.table.Symbol;
 import pt.up.fe.comp.jmm.analysis.table.SymbolTable;
+import pt.up.fe.comp.jmm.analysis.table.reflection.Importer;
 import pt.up.fe.comp.jmm.ast.JmmNode;
 import pt.up.fe.comp2026.ast.TypeUtils;
 import pt.up.fe.comp2026.symboltable.JmmSymbolTable;
@@ -22,6 +23,40 @@ public class Calls extends AnalysisVisitor{
     @Override
     protected void buildVisitor() {
         addVisit(METHOD_CALL, this::checkCorrectMethodCall);
+        addVisit(NEW_CLASS, this::checkCorrectInstantiationClassCall);
+    }
+
+    private Void checkCorrectInstantiationClassCall(JmmNode calledClass, SymbolTable table) {
+
+        var calledClassName = calledClass.get("name");
+        List<String> classes = new ArrayList<>();
+
+        classes.add(table.getClassName());
+        // Adiciona o nome das Classes Importadas
+        classes.addAll(table.getImports());
+        //
+
+        boolean classExist = false;
+        for(var className : classes){
+            if(className.endsWith("."+ calledClassName) || className.equals(calledClassName)){
+                classExist = true;
+                break;
+            }
+        }
+
+        if(!classExist){
+            var importer = Importer.fromThisClassPath();
+            if(importer.isImplicitImport(calledClassName)){
+                return null;
+            }
+            addReport(newError(calledClass,
+                    "Method '" + calledClassName + "' not found in '" + table.getClassName() + "'."));
+            return null;
+        }
+
+
+        return null;
+
     }
 
     private Void checkCorrectMethodCall(JmmNode calledMethod, SymbolTable table) {
@@ -68,8 +103,6 @@ public class Calls extends AnalysisVisitor{
             }
 
         }
-        //var trueArgs = methodFound.parameters();
-        ///var trueArgsSize = trueArgs.size();
 
         if(!foundMethodWithSameArgsCount){
             addReport(newError(calledMethod, "method called with wrong number of Args"));
