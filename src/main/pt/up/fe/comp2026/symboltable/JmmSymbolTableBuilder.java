@@ -99,6 +99,17 @@ public class JmmSymbolTableBuilder {
             } else {
                 nameToPath.put(importName, importPath);
                 imports.add(fullImport);
+
+                var tableImport = importer.getSymbolTableOf(fullImport);
+                List<MethodSymbol> importMethods = tableImport.get().getMethods();
+
+                if(!importMethods.isEmpty()) {
+                    for (var method : importMethods){
+                        if(!allMethods.contains(method)){
+                            allMethods.add(method);
+                        }
+                    }
+                }
             }
         }
 

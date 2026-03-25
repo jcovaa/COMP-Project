@@ -1,6 +1,7 @@
 package pt.up.fe.comp2026.analysis;
 
 import pt.up.fe.comp.jmm.analysis.table.MethodSymbol;
+import pt.up.fe.comp.jmm.analysis.table.Symbol;
 import pt.up.fe.comp.jmm.analysis.table.SymbolTable;
 import pt.up.fe.comp.jmm.ast.JmmNode;
 import pt.up.fe.comp2026.ast.TypeUtils;
@@ -8,7 +9,9 @@ import pt.up.fe.comp2026.symboltable.JmmSymbolTable;
 import pt.up.fe.comp2026.symboltable.JmmSymbolTableBuilder;
 
 
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 
 import static pt.up.fe.comp2026.jmm.ast.JmmKind.*;
 
@@ -25,15 +28,14 @@ public class Calls extends AnalysisVisitor{
 
         var calledMethodName = calledMethod.get("name");
         var methods = table.getMethods();
-        MethodSymbol methodFound = null;
+        List<MethodSymbol> methodFound = new ArrayList<>();
         for(var method : methods){
             if(method.name().equals(calledMethodName)){
-                methodFound = method;
-                break;
+                methodFound.add(method);
             }
         }
 
-        if(methodFound == null) {
+        if(methodFound.isEmpty()) {
 
             addReport(newError(calledMethod,
                     "Method '" + calledMethodName + "' not found in class '" + table.getClassName() + "'."));
@@ -51,10 +53,25 @@ public class Calls extends AnalysisVisitor{
         }
 
         // Parameters of Real Function
-        var trueArgs = methodFound.parameters();
-        var trueArgsSize = trueArgs.size();
 
-        if(trueArgsSize != argsPassedCount){
+        boolean foundMethodWithSameArgsCount = false;
+        var trueArgsSize = 0;
+        List<Symbol> trueArgs = new ArrayList<>();
+
+        for(var method : methodFound){
+            trueArgs = method.parameters();
+            trueArgsSize = trueArgs.size();
+
+            if (trueArgsSize == argsPassedCount) {
+                foundMethodWithSameArgsCount = true;
+                break;
+            }
+
+        }
+        //var trueArgs = methodFound.parameters();
+        ///var trueArgsSize = trueArgs.size();
+
+        if(!foundMethodWithSameArgsCount){
             addReport(newError(calledMethod, "method called with wrong number of Args"));
         }
 
