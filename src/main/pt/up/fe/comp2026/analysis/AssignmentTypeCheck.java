@@ -22,6 +22,7 @@ public class AssignmentTypeCheck extends AnalysisVisitor {
     @Override
     protected void buildVisitor() {
         addVisit(METHOD_DECL, this::visitMethodDecl);
+        addVisit(VAR_DECL, this::visitVarDecl);
         addVisit(ASSIGN_STMT, this::visitAssignStmt);
     }
 
@@ -29,6 +30,25 @@ public class AssignmentTypeCheck extends AnalysisVisitor {
         var signature = TypeUtils.with(table).getMethodDeclSignature(method);
         currentMethod = table.getMethod(signature).orElse(null);
         if (currentMethod == null)return null;
+        return null;
+    }
+
+    private Void visitVarDecl(JmmNode node, SymbolTable table) {
+        var tu = TypeUtils.with(table);
+
+        var typeNode = node.getObject("typeNode", JmmNode.class);
+        var lhsType = tu.convertType(typeNode);
+
+        JmmNode initExpr = node.getNumChildren() > 1 ? node.getChild(1) : null;
+        if (initExpr == null) return null;
+
+        var rhsType = tu.getExprType(initExpr);
+        if (rhsType == null) return null;
+
+        if (!isCompatible(lhsType, rhsType, table))
+            addReport(newError(node,
+                    "Cannot assign'" + rhsType + "' to '" + lhsType + "'."));
+
         return null;
     }
 
