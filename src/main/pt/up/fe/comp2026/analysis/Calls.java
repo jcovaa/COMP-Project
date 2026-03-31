@@ -25,6 +25,7 @@ public class Calls extends AnalysisVisitor{
     protected void buildVisitor() {
         addVisit(METHOD_CALL, this::checkCorrectMethodCall);
         addVisit(NEW_CLASS, this::checkCorrectInstantiationClassCall);
+        addVisit(FUNCTION_CALL, this::checkCorrectMethodCall);
     }
 
     private Void checkCorrectInstantiationClassCall(JmmNode calledClass, SymbolTable table) {
