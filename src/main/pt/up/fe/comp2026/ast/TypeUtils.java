@@ -286,4 +286,11 @@ public class TypeUtils {
         return null;
     }
 
+    public JmmType getArrayElementType(JmmType type) {
+        if (type instanceof JmmArrayType(JmmType itemType, int dim)) {
+            return dim > 1 ? JmmArrayType.of(itemType, dim - 1) : itemType;
+        }
+        return null;
+    }
+
 }

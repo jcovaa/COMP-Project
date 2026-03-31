@@ -33,8 +33,8 @@ public class JmmAnalysisImpl implements JmmAnalysis {
                 new AssignmentTypeCheck(),
                 new ThisCheck(),
                 new BooleanCondition(),
-                new Calls()
-                //new Arrays()
+                new Calls(),
+                new Arrays()
         );
     }
 

@@ -116,8 +116,8 @@ expr
     | NEW type ('[' expr ']')+  #NewArray
     | NEW type ('[' ']')+ ('{' args? '}') #NewArrayInitializer
     | NEW name=(ID | STR) '(' args? ')' #NewClass
-    | expr '[' expr ']' '=' expr  #MultiDimArrayAcess
     | expr '[' expr ']' #ArrayAcess
+    | expr '[' expr ']' '=' expr  #MultiDimArrayAcess
     | name=ID '(' args? ')' #FunctionCall
     | expr '.' name=ID ('(' args? ')')? #MethodCall
     | value=THIS #Object //rever
