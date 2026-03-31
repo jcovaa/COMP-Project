@@ -13,6 +13,7 @@ import pt.up.fe.comp2026.symboltable.JmmSymbolTableBuilder;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Optional;
 
 import static pt.up.fe.comp2026.jmm.ast.JmmKind.*;
 
@@ -62,13 +63,9 @@ public class Calls extends AnalysisVisitor{
     private Void checkCorrectMethodCall(JmmNode calledMethod, SymbolTable table) {
 
         var calledMethodName = calledMethod.get("name");
-        var methods = table.getMethods();
-        List<MethodSymbol> methodFound = new ArrayList<>();
-        for(var method : methods){
-            if(method.name().equals(calledMethodName)){
-                methodFound.add(method);
-            }
-        }
+        String targetClass = table.getClassName();
+
+        List<MethodSymbol> methodFound = resolveMethods(targetClass, calledMethodName, table);
 
         if(methodFound.isEmpty()) {
 
@@ -125,4 +122,49 @@ public class Calls extends AnalysisVisitor{
         return null;
 
     }
+
+
+    private List<MethodSymbol> resolveMethods(String className, String methodName, SymbolTable table) {
+        List<MethodSymbol> result = new ArrayList<>();
+
+
+        for (var method : table.getMethods()) {
+            if (method.name().equals(methodName)) {
+                result.add(method);
+            }
+        }
+
+        var importNames = ((JmmSymbolTable) table).getImports();
+        var importer = Importer.fromThisClassPath();
+        for (var imp : importNames) {
+            Optional<SymbolTable> tableImportOpt = ((JmmSymbolTable) table).getImportedSymbolTable(imp);
+            if (tableImportOpt.isPresent()) {
+                var tableImport = tableImportOpt.get();
+                for (var method : tableImport.getMethods()) {
+                    if (method.name().equals(methodName) && !result.contains(method)) {
+                        result.add(method);
+                    }
+                }
+            }
+        }
+
+
+        String superClass = table.getSuperFullyQualifiedName();
+        while (superClass != null) {
+            Optional<SymbolTable> superTableOpt = importer.getSymbolTableOf(superClass);
+            if (superTableOpt.isEmpty()) break;
+
+            var superTable = superTableOpt.get();
+            for (var method : superTable.getMethods()) {
+                if (method.name().equals(methodName) && !result.contains(method)) {
+                    result.add(method);
+                }
+            }
+
+            superClass = superTable.getSuperFullyQualifiedName();
+        }
+
+        return result;
+    }
+
 }

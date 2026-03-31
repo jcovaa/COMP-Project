@@ -59,8 +59,6 @@ public class JmmSymbolTableBuilder {
         var packagePath = String.join(".", packagePathList);
         this.packageName = packagePath;
 
-        List<MethodSymbol> allMethods = new ArrayList<>();
-
         var classDecl = root.getObject("classNode", JmmNode.class);
         SpecsCheck.checkArgument(CLASS_DECL.check(classDecl), () -> "Expected a class declaration: " + classDecl);
 
@@ -99,17 +97,6 @@ public class JmmSymbolTableBuilder {
             } else {
                 nameToPath.put(importName, importPath);
                 imports.add(fullImport);
-
-                var tableImport = importer.getSymbolTableOf(fullImport);
-                List<MethodSymbol> importMethods = tableImport.get().getMethods();
-
-                if(!importMethods.isEmpty()) {
-                    for (var method : importMethods){
-                        if(!allMethods.contains(method)){
-                            allMethods.add(method);
-                        }
-                    }
-                }
             }
         }
 
@@ -122,14 +109,6 @@ public class JmmSymbolTableBuilder {
                 superQualifiedName = importer.loadImplicit(superClassName)
                         .map(Class::getName)
                         .orElse(superClassName);
-
-                var tableSuper = importer.getSymbolTableOf(superQualifiedName);
-                List<MethodSymbol> superMethods = tableSuper.get().getMethods();
-
-
-                if(!superMethods.isEmpty()){
-                    allMethods.addAll(superMethods);
-                }
             } else {
                 reports.add(newError(classDecl, "Extended class '" + superClassName + "' not found among imports"));
                 superQualifiedName = packagePath + "." + superClassName;
@@ -155,9 +134,7 @@ public class JmmSymbolTableBuilder {
                     fieldName));
         }
 
-        allMethods.addAll(methods);
-
-        var symbolTable = new JmmSymbolTable(imports, fullyQualifiedName, superQualifiedName, fields, allMethods, importer);
+        var symbolTable = new JmmSymbolTable(imports, fullyQualifiedName, superQualifiedName, fields, methods, importer);
 
         return new SymbolTableBuilderResult(symbolTable, reports);
     }
