@@ -47,6 +47,12 @@ public class UndeclaredVariable extends AnalysisVisitor{
 
     private Void visitVarRefExpr(JmmNode varRefExpr, SymbolTable table) {
         var value = varRefExpr.get("value");
+
+        if (currentMethod == null) {
+            addReport(newError(varRefExpr, "Variable reference outside of a method context."));
+            return null;
+        }
+
         // Lookup sequence: Parameters -> Local Variables
         if (currentMethod.getParameter(value).isPresent()) return null;
         if (currentMethod.getLocalVariable(value).isPresent()) return null;
