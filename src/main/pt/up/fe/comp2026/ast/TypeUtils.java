@@ -130,6 +130,7 @@ public class TypeUtils {
         JmmType rightType = getExprType(right);
 
         if (leftType == null || rightType == null) return null;
+        if (!leftType.equals(rightType)) return null;
         return booleanType();
     }
 
@@ -143,15 +144,7 @@ public class TypeUtils {
         // Ensure given node is a MethodDecl
         METHOD_DECL.check(methodDecl);
 
-        // Get name of the method
-        var methodName = methodDecl.get("name");
-
-        var params = methodDecl.getChildren(PARAM).stream()
-                .map(param -> convertType(param.getChild(0)))
-                .toList();
-
-        // Create method signature with method name and types of parameters
-        return new Signature(methodName, params);
+        return methodDecl.getObject("signature", Signature.class);
     }
 
 
@@ -175,6 +168,7 @@ public class TypeUtils {
 
         var signature = getMethodDeclSignature(methodDecl);
         var method = table.getMethod(signature).orElse(null);
+
         if (method == null) return null;
 
         var param = method.getParameter(value);
@@ -289,6 +283,13 @@ public class TypeUtils {
             }
         }
 
+        return null;
+    }
+
+    public JmmType getArrayElementType(JmmType type) {
+        if (type instanceof JmmArrayType(JmmType itemType, int dim)) {
+            return dim > 1 ? JmmArrayType.of(itemType, dim - 1) : itemType;
+        }
         return null;
     }
 

@@ -64,6 +64,8 @@ public class IdentifierCheck extends AnalysisVisitor {
         // tier 4 — imported class names used as static targets (e.g. io.read())
         if (((JmmSymbolTable) table).getImportNames().contains(name)) return null;
 
+        if (table.getClassName().equals(name)) return null;
+
         addReport(newError(node, "Variable '" + name + "' is not declared."));
         return null;
     }

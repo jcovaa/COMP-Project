@@ -84,11 +84,15 @@ stmt
     : expr ';' #ExprStmt
     | '{' stmt* '}' #Block
     | ifExpr (elseifExpr)* elseExpr? #IfStmt
-    | 'for' '(' forInit? ';' expr? ';' forInit? ')' stmt #ForStmt
+    | 'for' '(' assignStmt? ';' expr? ';' assignStmt? ')' stmt #ForStmt
     | 'while' '(' expr ')' stmt #WhileStmt
     | 'do' stmt 'while' '(' expr ')' ';' #DoWhile
-    | var = ID ('[' expr ']')? '=' expr';' #AssignStmt //ver se ha mais var's
+    | assignStmt ';' #AssignmentStmt
     | RETURN expr? ';' #ReturnStmt
+    ;
+
+assignStmt
+    : var = ID ('[' expr ']')? '=' expr  //ver se ha mais var's
     ;
 
 ifExpr
@@ -101,9 +105,6 @@ elseifExpr
 elseExpr
     : ELSE stmt;
 
-forInit
-    : name=ID '=' expr
-    ;
 
 args
     : expr (',' expr)*
@@ -115,8 +116,8 @@ expr
     | NEW type ('[' expr ']')+  #NewArray
     | NEW type ('[' ']')+ ('{' args? '}') #NewArrayInitializer
     | NEW name=(ID | STR) '(' args? ')' #NewClass
-    | expr '[' expr ']' '=' expr  #MultiDimArrayAcess
     | expr '[' expr ']' #ArrayAcess
+    | expr '[' expr ']' '=' expr  #MultiDimArrayAcess
     | name=ID '(' args? ')' #FunctionCall
     | expr '.' name=ID ('(' args? ')')? #MethodCall
     | value=THIS #Object //rever
