@@ -144,15 +144,7 @@ public class TypeUtils {
         // Ensure given node is a MethodDecl
         METHOD_DECL.check(methodDecl);
 
-        // Get name of the method
-        var methodName = methodDecl.get("name");
-
-        var params = methodDecl.getChildren(PARAM).stream()
-                .map(param -> convertType(param.getChild(0)))
-                .toList();
-
-        // Create method signature with method name and types of parameters
-        return new Signature(methodName, params);
+        return methodDecl.getObject("signature", Signature.class);
     }
 
 
@@ -176,6 +168,7 @@ public class TypeUtils {
 
         var signature = getMethodDeclSignature(methodDecl);
         var method = table.getMethod(signature).orElse(null);
+
         if (method == null) return null;
 
         var param = method.getParameter(value);

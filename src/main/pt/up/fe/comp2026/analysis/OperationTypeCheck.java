@@ -11,6 +11,8 @@ import static pt.up.fe.comp2026.jmm.ast.JmmKind.*;
 
 public class OperationTypeCheck extends AnalysisVisitor {
 
+    private MethodSymbol currentMethod;
+
     @Override
     protected void buildVisitor() {
         addVisit(METHOD_DECL, this::visitMethodDecl);
@@ -23,7 +25,7 @@ public class OperationTypeCheck extends AnalysisVisitor {
 
     private Void visitMethodDecl(JmmNode method, SymbolTable table) {
         var signature = TypeUtils.with(table).getMethodDeclSignature(method);
-        MethodSymbol currentMethod = table.getMethod(signature).orElse(null);
+        currentMethod = table.getMethod(signature).orElse(null);
         if (currentMethod == null)return null;
         return null;
     }
@@ -90,10 +92,13 @@ public class OperationTypeCheck extends AnalysisVisitor {
             if (!left.equals(TypeUtils.intType()) || !right.equals(TypeUtils.intType())) {
                 addReport(newError(node, "Operator '" + op + "' requires int operands, got '" + left + "' and '" + right + "'."));
             }
-        }
-        else {
+        } else if (List.of("==", "!=").contains(op)) {
             if (!left.equals(right)) {
                 addReport(newError(node, "Operator '" + op + "' requires operands of the same type, got '" + left + "' and '" + right + "'."));
+            }
+        }else if (op.equals("||")) {
+            if (!left.equals(TypeUtils.booleanType()) || !right.equals(TypeUtils.booleanType())) {
+                addReport(newError(node, "Operator '||' requires boolean operands, got '" + left + "' and '" + right + "'."));
             }
         }
 

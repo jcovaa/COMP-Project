@@ -1,6 +1,7 @@
 package pt.up.fe.comp2026.symboltable;
 
 import pt.up.fe.comp.jmm.analysis.table.MethodSymbol;
+import pt.up.fe.comp.jmm.analysis.table.Signature;
 import pt.up.fe.comp.jmm.analysis.table.Symbol;
 import pt.up.fe.comp.jmm.analysis.table.Visibility;
 import pt.up.fe.comp.jmm.analysis.table.reflection.Importer;
@@ -195,7 +196,12 @@ public class JmmSymbolTableBuilder {
             visibility = Visibility.fromString(method.get("visibility"));
         }
         var isStatic = method.getBoolean(JmmAttributes.METHOD_DECL.IS_STATIC, false);
-        return new MethodSymbol(methodName, returnType, params, locals, isStatic, visibility);
+        var methodSymbol = new MethodSymbol(methodName, returnType, params, locals, isStatic, visibility);
+
+        var signature = new Signature(methodName, params.stream().map(Symbol::type).toList());
+        method.putObject("signature", signature);
+
+        return methodSymbol;
     }
 
     public String resolveFullName(String name){
