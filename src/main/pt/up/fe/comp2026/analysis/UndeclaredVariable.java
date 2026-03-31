@@ -5,6 +5,7 @@ import pt.up.fe.comp.jmm.ast.JmmNode;
 import pt.up.fe.comp.jmm.analysis.table.MethodSymbol;
 import pt.up.fe.comp2026.ast.TypeUtils;
 import pt.up.fe.comp2026.jmm.ast.JmmKind;
+import pt.up.fe.comp2026.symboltable.JmmSymbolTable;
 
 
 public class UndeclaredVariable extends AnalysisVisitor{
@@ -49,6 +50,11 @@ public class UndeclaredVariable extends AnalysisVisitor{
         // Lookup sequence: Parameters -> Local Variables
         if (currentMethod.getParameter(value).isPresent()) return null;
         if (currentMethod.getLocalVariable(value).isPresent()) return null;
+
+        if (table.getField(value).isPresent()) return null;
+
+        if (((JmmSymbolTable) table).getImportNames().contains(value)) return null;
+
         // Error Reporting (if the function has not returned this far, it means that the variable is undeclared)
         addReport(newError(varRefExpr, String.format("Variable '%s' does not exist.", value)));
         return null;
