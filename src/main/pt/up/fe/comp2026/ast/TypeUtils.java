@@ -130,6 +130,7 @@ public class TypeUtils {
         JmmType rightType = getExprType(right);
 
         if (leftType == null || rightType == null) return null;
+        if (!leftType.equals(rightType)) return null;
         return booleanType();
     }
 

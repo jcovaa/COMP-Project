@@ -38,10 +38,12 @@ public class BooleanCondition extends AnalysisVisitor{
     }
 
     private Void visitForStmt(JmmNode forStmt, SymbolTable table) {
-        forStmt.getChildren().stream()
-                .filter(c -> !JmmKind.FOR_INIT.check(c) && !isStmt(c))
-                .findFirst()
-                .ifPresent(condition -> checkBoolean(condition, table, forStmt));
+        for (JmmNode c : forStmt.getChildren()) {
+            if (!JmmKind.ASSIGN_STMT.check(c) && !isStmt(c)) {
+                checkBoolean(c, table, forStmt);
+                break;
+            }
+        }
 
         return null;
     }

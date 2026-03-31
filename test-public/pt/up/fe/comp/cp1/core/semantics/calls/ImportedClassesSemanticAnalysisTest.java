@@ -17,7 +17,7 @@ public class ImportedClassesSemanticAnalysisTest extends pt.up.fe.comp.test.env.
     @Test
     public void callImportedMethod() {
         setDescription("Test that an imported method can be called");
-        //semantics("CallImportedMethodFail.jmm", true);
+        semantics("CallImportedMethodFail.jmm", true);
         semantics("CallImportedMethodOk.jmm", false);
     }
 
