@@ -124,7 +124,8 @@ expr
     | value='!' expr #Negation
     | expr op= ('*' | '/' | '%') expr #BinaryExpr
     | expr op= ('+' | '-') expr #BinaryExpr
-    | expr op=('<' | '>' | '<=' | '>=' | '==' | '!=' | '+=' | '-=' | '*=' | '/=') expr #CompareExpr
+    | expr op=('<' | '>' | '<=' | '>=' | '==' | '!=') expr #CompareExpr
+    | expr op=('+=' | '-=' | '*=' | '/=') expr #CompoundAssign
     | expr op= ('&&' | '||') expr #BinaryOp
     | value = INTEGER #IntegerLiteral
     | value = BOOLEAN #BooleanLiteral
