@@ -249,6 +249,17 @@ public class TypeUtils {
 
         if (targetType == null) return null;
 
+        var argsNodes = methodCall.getChildren(ARGS);
+        boolean hasArgs = !argsNodes.isEmpty() && argsNodes.getFirst().getNumChildren() > 0;
+
+        if (targetType instanceof JmmArrayType) {
+            if ("length".equals(methodName) && !hasArgs) {
+                return intType();
+            }
+
+            return null;
+        }
+
         if (!(targetType instanceof JmmClassType classType)) {
             return null;
         }

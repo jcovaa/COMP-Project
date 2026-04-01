@@ -3,6 +3,7 @@ package pt.up.fe.comp2026.analysis;
 import pt.up.fe.comp.jmm.analysis.table.MethodSymbol;
 import pt.up.fe.comp.jmm.analysis.table.Symbol;
 import pt.up.fe.comp.jmm.analysis.table.SymbolTable;
+import pt.up.fe.comp.jmm.analysis.table.type.impls.JmmArrayType;
 import pt.up.fe.comp.jmm.analysis.table.reflection.Importer;
 import pt.up.fe.comp.jmm.ast.JmmNode;
 import pt.up.fe.comp2026.ast.TypeUtils;
@@ -64,6 +65,25 @@ public class Calls extends AnalysisVisitor{
     private Void checkCorrectMethodCall(JmmNode calledMethod, SymbolTable table) {
 
         var calledMethodName = calledMethod.get("name");
+
+        if (METHOD_CALL.check(calledMethod) && "length".equals(calledMethodName)) {
+            var targetType = TypeUtils.with(table).getExprType(calledMethod.getChild(0));
+            var argsNodes = calledMethod.getChildren(ARGS);
+            boolean hasArgs = !argsNodes.isEmpty() && argsNodes.getFirst().getNumChildren() > 0;
+
+            if (targetType instanceof JmmArrayType && !hasArgs) {
+                return null;
+            }
+
+            if (targetType instanceof JmmArrayType) {
+                addReport(newError(calledMethod, "'length' does not take arguments."));
+                return null;
+            }
+
+            addReport(newError(calledMethod, "'length' can only be accessed on arrays."));
+            return null;
+        }
+
         String targetClass = table.getClassName();
 
         List<MethodSymbol> methodFound = resolveMethods(targetClass, calledMethodName, table);
