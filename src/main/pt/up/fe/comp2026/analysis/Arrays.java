@@ -10,7 +10,7 @@ public class Arrays extends AnalysisVisitor{
     @Override
     protected void buildVisitor() {
         addVisit(ARRAY_ACESS, this::checkArrayAccess);
-        addVisit(MULTI_DIM_ARRAY_ACESS, this::checkMultiDimArrayAccess);
+        //addVisit(MULTI_DIM_ARRAY_ACESS, this::checkMultiDimArrayAccess);
     }
 
     private Void checkArrayAccess(JmmNode node, SymbolTable table) {
