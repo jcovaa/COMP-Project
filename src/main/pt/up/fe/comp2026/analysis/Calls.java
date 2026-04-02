@@ -231,41 +231,34 @@ public class Calls extends AnalysisVisitor{
             argsPassedCount = argPassed.getNumChildren();
         }
 
-        // Parameters of Real Function
+        final int passedCount = argsPassedCount;
+        var methodsWithSameArity = methodFound.stream()
+                .filter(method -> method.parameters().size() == passedCount)
+                .toList();
 
-        boolean foundMethodWithSameArgsCount = false;
-        var trueArgsSize = 0;
-        List<Symbol> trueArgs = new ArrayList<>();
-
-        for(var method : methodFound){
-            trueArgs = method.parameters();
-            trueArgsSize = trueArgs.size();
-
-            if (trueArgsSize == argsPassedCount) {
-                foundMethodWithSameArgsCount = true;
-                break;
-            }
-
-        }
-
-        if(!foundMethodWithSameArgsCount){
+        if(methodsWithSameArity.isEmpty()){
             addReport(newError(calledMethod, "method called with wrong number of Args"));
             return null;
         }
 
+        for (var candidate : methodsWithSameArity) {
+            var params = candidate.parameters();
+            boolean allArgsMatch = true;
 
-        for(int i = 0; i < trueArgsSize; i++){
-            var realArg = trueArgs.get(i);
-            var realArgType = realArg.type();
+            for (int i = 0; i < params.size(); i++) {
+                var passedArg = argPassed.getChildren().get(i);
+                var passedArgType = TypeUtils.with(table).getExprType(passedArg);
 
-            var passedArg = argPassed.getChildren().get(i);
-            var passedArgType = TypeUtils.with(table).getExprType(passedArg);
-
-            if(!realArgType.equals(passedArgType)){
-                addReport(newError(calledMethod, "method called with wrong type of Args"));
+                if (!params.get(i).type().equals(passedArgType)) {
+                    allArgsMatch = false;
+                    break;
+                }
             }
-
+            if (allArgsMatch) {
+                return null;
+            }
         }
+        addReport(newError(calledMethod, "method called with wrong type of Args"));
 
         return null;
 
