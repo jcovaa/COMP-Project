@@ -20,6 +20,7 @@ public class OperationTypeCheck extends AnalysisVisitor {
         addVisit(BINARY_OP, this::visitBinaryOp);
         addVisit(NEGATION, this::visitNegation);
         addVisit(UNARY, this::visitUnary);
+        addVisit(INCREMENT, this::visitIncrement);
         addVisit(COMPARE_EXPR, this::visitCompareExpr);
     }
 
@@ -74,6 +75,42 @@ public class OperationTypeCheck extends AnalysisVisitor {
 
         if (!type.equals(TypeUtils.intType())) {
             addReport(newError(node, "Operand of unary '+'/'-' must be int, got '" + type + "'."));
+        }
+
+        return null;
+    }
+
+    private Void visitIncrement(JmmNode node, SymbolTable table) {
+        var varName = node.get("value");
+        var op = node.get("op");
+
+        if (currentMethod == null) return null;
+
+        var param = currentMethod.getParameter(varName);
+        if (param.isPresent()) {
+            var type = param.get().type();
+            if (!type.equals(TypeUtils.intType())) {
+                addReport(newError(node, "Operand of '" + op + "' must be int, got '" + type + "'."));
+            }
+            return null;
+        }
+
+        var local = currentMethod.getLocalVariable(varName);
+        if (local.isPresent()) {
+            var type = local.get().type();
+            if (!type.equals(TypeUtils.intType())) {
+                addReport(newError(node, "Operand of '" + op + "' must be int, got '" + type + "'."));
+            }
+            return null;
+        }
+
+        var field = table.getField(varName);
+        if (field.isPresent()) {
+            var type = field.get().type();
+            if (!type.equals(TypeUtils.intType())) {
+                addReport(newError(node, "Operand of '" + op + "' must be int, got '" + type + "'."));
+            }
+            return null;
         }
 
         return null;
