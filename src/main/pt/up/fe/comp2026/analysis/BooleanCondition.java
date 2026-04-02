@@ -80,6 +80,10 @@ public class BooleanCondition extends AnalysisVisitor{
 
     private void checkBoolean(JmmNode expr, SymbolTable table, JmmNode errorNode) {
         var type = TypeUtils.with(table).getExprType(expr);
+        if (type == null) {
+            return;
+        }
+
         if (!type.equals(TypeUtils.booleanType())) {
             addReport(newError(errorNode,
                     String.format("Condition must be boolean, but got '%s'.", type)));

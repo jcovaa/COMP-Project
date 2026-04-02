@@ -56,7 +56,6 @@ public class AssignmentTypeCheck extends AnalysisVisitor {
         var tu = TypeUtils.with(table);
         var varName = node.get("var");
 
-        // resolve LHS type — params and locals first, then fields
         JmmType lhsType = null;
         if (currentMethod != null) {
             lhsType = currentMethod.getParameter(varName)
@@ -67,15 +66,22 @@ public class AssignmentTypeCheck extends AnalysisVisitor {
         if (lhsType == null)
             lhsType = table.getField(varName).map(Symbol::type).orElse(null);
 
-        // undeclared — IdentifierCheck already reported it
         if (lhsType == null) return null;
 
-        var rhsType = tu.getExprType(node.getChild(0));
+        var rhsType = tu.getExprType(node.getChild(node.getNumChildren() - 1));
         if (rhsType == null) return null;
 
-        if (!isCompatible(lhsType, rhsType, table))
-            addReport(newError(node,
-                    "Cannot assign '" + rhsType + "' to '" + lhsType + "'."));
+        for (int i = 1; i < node.getNumChildren(); i++) {
+            lhsType = tu.getArrayElementType(lhsType);
+            if (lhsType == null) return null;
+        }
+
+        if (isCompatible(lhsType, rhsType, table)) {
+            return null;
+        }
+
+        addReport(newError(node,
+                "Cannot assign '" + rhsType + "' to '" + lhsType + "'."));
 
         return null;
     }
