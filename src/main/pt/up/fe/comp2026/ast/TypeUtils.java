@@ -118,6 +118,7 @@ public class TypeUtils {
             case ARRAY_ACESS        -> getArrayAccessType(expr);
             case METHOD_CALL        -> getMethodCallType(expr);
             case FUNCTION_CALL      -> getFunctionCallType(expr);
+            case NEW_ARRAY_INITIALIZER -> getInitializerArray(expr);
             default -> throw new UnsupportedOperationException(
                     "Can't compute type for expression kind '" + expr.getKind() + "'");
         };
@@ -217,7 +218,9 @@ public class TypeUtils {
     private JmmType getNewArrayType(JmmNode newArray) {
         var typeNode = newArray.getChildren(TYPE).getFirst();
         var baseType = convertType(typeNode);
-        int dim = Math.max(1, typeNode.getInteger("dim", 1));
+
+        int dim = newArray.getNumChildren() - 1;
+
         return JmmArrayType.of(baseType, dim);
     }
 
@@ -226,11 +229,19 @@ public class TypeUtils {
         if (!(arrayType instanceof JmmArrayType(JmmType itemType, int dimension))) {
             return null;
         }
+        int numIndexes = arrayAccess.getNumChildren() - 1;
 
-        if (dimension > 1) {
-            return JmmArrayType.of(itemType, dimension - 1);
+        if (numIndexes > dimension) {
+            return null;
         }
-        return itemType;
+
+        int remainingDims = dimension - numIndexes;
+
+        if (remainingDims == 0) {
+            return itemType;
+        }
+
+        return JmmArrayType.of(itemType, remainingDims);
     }
 
     private JmmType getFunctionCallType(JmmNode functionCall) {
@@ -295,6 +306,15 @@ public class TypeUtils {
         }
 
         return null;
+    }
+
+    private JmmType getInitializerArray(JmmNode node){
+        var typeNode = node.getChildren(TYPE).getFirst();
+        if (typeNode == null) return null;
+
+        var baseType = convertType(typeNode);
+        int dim = Math.max(1, typeNode.getInteger("dim", 1));
+        return JmmArrayType.of(baseType, dim);
     }
 
     public JmmType getArrayElementType(JmmType type) {

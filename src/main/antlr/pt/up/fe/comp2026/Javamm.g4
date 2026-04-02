@@ -88,11 +88,12 @@ stmt
     | 'while' '(' expr ')' stmt #WhileStmt
     | 'do' stmt 'while' '(' expr ')' ';' #DoWhile
     | assignStmt ';' #AssignmentStmt
+    | var = ID ('[' expr ']')+ '=' expr ';' #ArrayAssignment
     | RETURN expr? ';' #ReturnStmt
     ;
 
 assignStmt
-    : var = ID ('[' expr ']')* '=' expr  //ver se ha mais var's
+    : var = ID  '=' expr  //ver se ha mais var's
     ;
 
 ifExpr
@@ -116,7 +117,7 @@ expr
     | NEW type ('[' expr? ']')+ #NewArray
     | NEW type ('[' ']')+ ('{' args? '}') #NewArrayInitializer
     | NEW name=(ID | STR) '(' args? ')' #NewClass
-    | expr '[' expr ']' #ArrayAcess
+    | expr ('[' expr ']')+ #ArrayAcess
     | name=ID '(' args? ')' #FunctionCall
     | expr '.' name=ID ('(' args? ')')? #MethodCall
     | value=THIS #Object //rever

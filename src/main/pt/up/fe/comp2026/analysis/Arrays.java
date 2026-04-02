@@ -10,7 +10,9 @@ public class Arrays extends AnalysisVisitor{
     @Override
     protected void buildVisitor() {
         addVisit(ARRAY_ACESS, this::checkArrayAccess);
-        //addVisit(MULTI_DIM_ARRAY_ACESS, this::checkMultiDimArrayAccess);
+        addVisit(ARRAY_ASSIGNMENT, this::checkArrayAssignment);
+        addVisit(NEW_ARRAY, this::checkNewArray);
+        addVisit(NEW_ARRAY_INITIALIZER, this::checkArrayInitializer);
     }
 
     private Void checkArrayAccess(JmmNode node, SymbolTable table) {
@@ -35,32 +37,57 @@ public class Arrays extends AnalysisVisitor{
         return null;
     }
 
-    private Void checkMultiDimArrayAccess(JmmNode node, SymbolTable table) {
+    private Void checkArrayAssignment(JmmNode node, SymbolTable table) {
         var tu = TypeUtils.with(table);
 
-        JmmNode index = node.getChild(1);
+        JmmNode index = node.getChild(0);
+
         var indexType = tu.getExprType(index);
         if (indexType != null && !indexType.equals(TypeUtils.intType())) {
             addReport(newError(index, "Array index must be of type int."));
         }
-
-        JmmNode target = node.getChild(0); // arr1
-        JmmNode value = node.getChild(2);  // arr2[44]
-
-        var targetArrayType = tu.getExprType(target); // boolean[]
-        var valueType = tu.getExprType(value);         // int
-
-        if (targetArrayType == null || valueType == null) return null;
-
-        var elementType = tu.getArrayElementType(targetArrayType); // boolean
-        if (elementType == null) return null;
-
-        if (!elementType.equals(valueType)) {
-            addReport(newError(node, "Cannot assign '" + valueType + "' to array of '" + elementType + "'."));
-        }
-
         return null;
     }
 
+    private Void checkNewArray(JmmNode node, SymbolTable table){
+        var tu = TypeUtils.with(table);
+        JmmNode sizeExpr = node.getChild(1);
+        var sizeType = tu.getExprType(sizeExpr);
+
+        if (sizeType != null && !sizeType.equals(TypeUtils.intType())) {
+            addReport(newError(sizeExpr, "Array size must be of type int."));
+        }
+
+        for (int i = 2; i < node.getNumChildren(); i++) {
+            var child = node.getChild(i);
+            var childType = tu.getExprType(child);
+            if (childType != null && !childType.equals(TypeUtils.intType())) {
+                addReport(newError(child, "Array size must be of type int."));
+            }
+        }
+        return null;
+    }
+
+    private Void checkArrayInitializer(JmmNode node, SymbolTable table){
+        var tu = TypeUtils.with(table);
+
+        var typeNode = node.getChild(0);
+        var baseType = tu.convertType(typeNode);
+
+        if ( node.getChildren().toArray().length == 1) return null;
+
+        var argsNode = node.getChild(1);
+
+
+
+        for (int i = 0; i < argsNode.getNumChildren(); i++) {
+            var child = argsNode.getChild(i); // cada elemento
+            var exprType = tu.getExprType(child);
+            if (exprType != null && !exprType.equals(baseType)) {
+                addReport(newError(child, "Array initializer element must be of type " + baseType + "."));
+            }
+        }
+        return null;
+    }
 
 }

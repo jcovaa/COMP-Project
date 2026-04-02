@@ -24,6 +24,7 @@ public class AssignmentTypeCheck extends AnalysisVisitor {
         addVisit(METHOD_DECL, this::visitMethodDecl);
         addVisit(VAR_DECL, this::visitVarDecl);
         addVisit(ASSIGN_STMT, this::visitAssignStmt);
+        addVisit(ARRAY_ASSIGNMENT, this::visitAssignStmt);
     }
 
     private Void visitMethodDecl(JmmNode method, SymbolTable table) {
