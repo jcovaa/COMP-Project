@@ -51,14 +51,19 @@ public class Arrays extends AnalysisVisitor{
 
     private Void checkNewArray(JmmNode node, SymbolTable table){
         var tu = TypeUtils.with(table);
-        JmmNode sizeExpr = node.getChild(1);
-        var sizeType = tu.getExprType(sizeExpr);
+        var typeNode = node.getChild(0);
+        int leadingEmptyDims = typeNode.getInteger("dim", 0);
 
-        if (sizeType != null && !sizeType.equals(TypeUtils.intType())) {
-            addReport(newError(sizeExpr, "Array size must be of type int."));
+        if (node.getNumChildren() == 1) {
+            addReport(newError(node, "The first array dimension must define a size."));
+            return null;
         }
 
-        for (int i = 2; i < node.getNumChildren(); i++) {
+        if (leadingEmptyDims > 0) {
+            addReport(newError(node, "Array sizes must be declared before empty dimensions."));
+        }
+
+        for (int i = 1; i < node.getNumChildren(); i++) {
             var child = node.getChild(i);
             var childType = tu.getExprType(child);
             if (childType != null && !childType.equals(TypeUtils.intType())) {

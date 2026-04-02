@@ -219,7 +219,13 @@ public class TypeUtils {
         var typeNode = newArray.getChildren(TYPE).getFirst();
         var baseType = convertType(typeNode);
 
-        int dim = newArray.getNumChildren() - 1;
+        int sizedDims = newArray.getNumChildren() - 1;
+        int leadingEmptyDims = typeNode.getInteger("dim", 0);
+        int dim = sizedDims + leadingEmptyDims;
+
+        if (dim <= 0) {
+            dim = 1;
+        }
 
         return JmmArrayType.of(baseType, dim);
     }
