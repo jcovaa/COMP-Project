@@ -1,7 +1,6 @@
 package pt.up.fe.comp2026.analysis;
 
 import pt.up.fe.comp.jmm.analysis.table.MethodSymbol;
-import pt.up.fe.comp.jmm.analysis.table.Symbol;
 import pt.up.fe.comp.jmm.analysis.table.SymbolTable;
 import pt.up.fe.comp.jmm.analysis.table.reflection.Importer;
 import pt.up.fe.comp.jmm.analysis.table.type.JmmType;
@@ -108,30 +107,32 @@ public class Calls extends AnalysisVisitor{
     }
 
     private Optional<Class<?>> toRuntimeClass(JmmType type, SymbolTable table, Importer importer) {
-        if (type == null) {
-            return Optional.empty();
-        }
-
-        if (type instanceof JmmPrimitiveType primitiveType) {
-            return Optional.of(switch (primitiveType) {
-                case INT -> int.class;
-                case BOOLEAN -> boolean.class;
-                case DOUBLE -> double.class;
-                case FLOAT -> float.class;
-                case BYTE -> byte.class;
-                case SHORT -> short.class;
-                case CHAR -> char.class;
-                case LONG -> long.class;
-                default -> void.class;
-            });
-        }
-
-        if (type instanceof JmmClassType classType) {
-            var name = classType.name();
-            return table.getImportedFullyQualifiedName(name)
-                    .flatMap(importer::tryClassOf)
-                    .or(() -> importer.loadImplicit(name))
-                    .or(() -> importer.tryClassOf(name));
+        switch (type) {
+            case null -> {
+                return Optional.empty();
+            }
+            case JmmPrimitiveType primitiveType -> {
+                return Optional.of(switch (primitiveType) {
+                    case INT -> int.class;
+                    case BOOLEAN -> boolean.class;
+                    case DOUBLE -> double.class;
+                    case FLOAT -> float.class;
+                    case BYTE -> byte.class;
+                    case SHORT -> short.class;
+                    case CHAR -> char.class;
+                    case LONG -> long.class;
+                    default -> void.class;
+                });
+            }
+            case JmmClassType classType -> {
+                var name = classType.name();
+                return table.getImportedFullyQualifiedName(name)
+                        .flatMap(importer::tryClassOf)
+                        .or(() -> importer.loadImplicit(name))
+                        .or(() -> importer.tryClassOf(name));
+            }
+            default -> {
+            }
         }
 
         return Optional.empty();
@@ -246,6 +247,7 @@ public class Calls extends AnalysisVisitor{
             boolean allArgsMatch = true;
 
             for (int i = 0; i < params.size(); i++) {
+                assert argPassed != null;
                 var passedArg = argPassed.getChildren().get(i);
                 var passedArgType = TypeUtils.with(table).getExprType(passedArg);
 
@@ -275,7 +277,7 @@ public class Calls extends AnalysisVisitor{
             }
         }
 
-        var importNames = ((JmmSymbolTable) table).getImports();
+        var importNames = table.getImports();
         var importer = Importer.fromThisClassPath();
         for (var imp : importNames) {
             Optional<SymbolTable> tableImportOpt = ((JmmSymbolTable) table).getImportedSymbolTable(imp);

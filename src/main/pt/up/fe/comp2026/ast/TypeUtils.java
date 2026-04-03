@@ -12,15 +12,7 @@ import pt.up.fe.comp2026.jmm.ast.JmmAttributes;
 import pt.up.fe.comp2026.jmm.ast.JmmKind;
 import pt.up.fe.comp2026.symboltable.JmmSymbolTable;
 import pt.up.fe.comp2026.symboltable.JmmSymbolTableBuilder;
-import pt.up.fe.specs.util.SpecsCheck;
-import pt.up.fe.specs.util.exceptions.NotImplementedException;
-
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Optional;
-
 import static pt.up.fe.comp2026.jmm.ast.JmmKind.*;
-
 
 /**
  * Utility methods regarding types.
@@ -189,11 +181,8 @@ public class TypeUtils {
         }
 
         var implicitImport = table.getImplicitImport(value);
-        if (implicitImport.isPresent()) {
-            return JmmClassType.ofInstance(implicitImport.get().getFullyQualifiedName(), true);
-        }
+        return implicitImport.map(symbolTable -> JmmClassType.ofInstance(symbolTable.getFullyQualifiedName(), true)).orElse(null);
 
-        return null;
     }
 
     private JmmType getNewClassType(JmmNode newClass) {

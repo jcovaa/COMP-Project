@@ -66,7 +66,7 @@ public class JmmSymbolTableBuilder {
         this.className = classDecl.get("name");
         var fullyQualifiedName = packagePath + "." + className;
 
-        String superClassName = null;
+        String superClassName;
         String superQualifiedName = null;
 
         // Check if className is available
