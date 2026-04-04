@@ -12,15 +12,7 @@ import pt.up.fe.comp2026.jmm.ast.JmmAttributes;
 import pt.up.fe.comp2026.jmm.ast.JmmKind;
 import pt.up.fe.comp2026.symboltable.JmmSymbolTable;
 import pt.up.fe.comp2026.symboltable.JmmSymbolTableBuilder;
-import pt.up.fe.specs.util.SpecsCheck;
-import pt.up.fe.specs.util.exceptions.NotImplementedException;
-
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Optional;
-
 import static pt.up.fe.comp2026.jmm.ast.JmmKind.*;
-
 
 /**
  * Utility methods regarding types.
@@ -118,6 +110,7 @@ public class TypeUtils {
             case ARRAY_ACESS        -> getArrayAccessType(expr);
             case METHOD_CALL        -> getMethodCallType(expr);
             case FUNCTION_CALL      -> getFunctionCallType(expr);
+            case NEW_ARRAY_INITIALIZER -> getInitializerArray(expr);
             default -> throw new UnsupportedOperationException(
                     "Can't compute type for expression kind '" + expr.getKind() + "'");
         };
@@ -188,11 +181,8 @@ public class TypeUtils {
         }
 
         var implicitImport = table.getImplicitImport(value);
-        if (implicitImport.isPresent()) {
-            return JmmClassType.ofInstance(implicitImport.get().getFullyQualifiedName(), true);
-        }
+        return implicitImport.map(symbolTable -> JmmClassType.ofInstance(symbolTable.getFullyQualifiedName(), true)).orElse(null);
 
-        return null;
     }
 
     private JmmType getNewClassType(JmmNode newClass) {
@@ -217,7 +207,15 @@ public class TypeUtils {
     private JmmType getNewArrayType(JmmNode newArray) {
         var typeNode = newArray.getChildren(TYPE).getFirst();
         var baseType = convertType(typeNode);
-        int dim = Math.max(1, typeNode.getInteger("dim", 1));
+
+        int sizedDims = newArray.getNumChildren() - 1;
+        int leadingEmptyDims = typeNode.getInteger("dim", 0);
+        int dim = sizedDims + leadingEmptyDims;
+
+        if (dim <= 0) {
+            dim = 1;
+        }
+
         return JmmArrayType.of(baseType, dim);
     }
 
@@ -226,11 +224,19 @@ public class TypeUtils {
         if (!(arrayType instanceof JmmArrayType(JmmType itemType, int dimension))) {
             return null;
         }
+        int numIndexes = arrayAccess.getNumChildren() - 1;
 
-        if (dimension > 1) {
-            return JmmArrayType.of(itemType, dimension - 1);
+        if (numIndexes > dimension) {
+            return null;
         }
-        return itemType;
+
+        int remainingDims = dimension - numIndexes;
+
+        if (remainingDims == 0) {
+            return itemType;
+        }
+
+        return JmmArrayType.of(itemType, remainingDims);
     }
 
     private JmmType getFunctionCallType(JmmNode functionCall) {
@@ -248,6 +254,17 @@ public class TypeUtils {
         var targetType = getExprType(methodCall.getChild(0));
 
         if (targetType == null) return null;
+
+        var argsNodes = methodCall.getChildren(ARGS);
+        boolean hasArgs = !argsNodes.isEmpty() && argsNodes.getFirst().getNumChildren() > 0;
+
+        if (targetType instanceof JmmArrayType) {
+            if ("length".equals(methodName) && !hasArgs) {
+                return intType();
+            }
+
+            return null;
+        }
 
         if (!(targetType instanceof JmmClassType classType)) {
             return null;
@@ -284,6 +301,15 @@ public class TypeUtils {
         }
 
         return null;
+    }
+
+    private JmmType getInitializerArray(JmmNode node){
+        var typeNode = node.getChildren(TYPE).getFirst();
+        if (typeNode == null) return null;
+
+        var baseType = convertType(typeNode);
+        int dim = Math.max(1, typeNode.getInteger("dim", 1));
+        return JmmArrayType.of(baseType, dim);
     }
 
     public JmmType getArrayElementType(JmmType type) {

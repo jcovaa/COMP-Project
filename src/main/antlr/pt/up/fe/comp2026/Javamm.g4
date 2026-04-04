@@ -77,7 +77,7 @@ methodDecl locals[boolean isStatic=false]
     : visibility=(PUBLIC |PROTECTED | PRIVATE)? (STATIC {$isStatic=true;})?
         returnType = type name=ID
         '(' (param(','param)*)?  ')'
-        '{' varDecl* stmt* '}'
+        '{' (varDecl | stmt)* '}'
     ;
 
 stmt
@@ -88,11 +88,12 @@ stmt
     | 'while' '(' expr ')' stmt #WhileStmt
     | 'do' stmt 'while' '(' expr ')' ';' #DoWhile
     | assignStmt ';' #AssignmentStmt
+    | var = ID ('[' expr ']')+ '=' expr ';' #ArrayAssignment
     | RETURN expr? ';' #ReturnStmt
     ;
 
 assignStmt
-    : var = ID ('[' expr ']')? '=' expr  //ver se ha mais var's
+    : var = ID  '=' expr  //ver se ha mais var's
     ;
 
 ifExpr
@@ -113,18 +114,18 @@ args
 //checkar ordem
 expr
     : '(' expr ')' #Parentesis
-    | NEW type ('[' expr ']')+  #NewArray
+    | NEW type ('[' expr? ']')+ #NewArray
     | NEW type ('[' ']')+ ('{' args? '}') #NewArrayInitializer
     | NEW name=(ID | STR) '(' args? ')' #NewClass
-    | expr '[' expr ']' #ArrayAcess
-    | expr '[' expr ']' '=' expr  #MultiDimArrayAcess
+    | expr ('[' expr ']')+ #ArrayAcess
     | name=ID '(' args? ')' #FunctionCall
     | expr '.' name=ID ('(' args? ')')? #MethodCall
     | value=THIS #Object //rever
     | value='!' expr #Negation
     | expr op= ('*' | '/' | '%') expr #BinaryExpr
     | expr op= ('+' | '-') expr #BinaryExpr
-    | expr op=('<' | '>' | '<=' | '>=' | '==' | '!=' | '+=' | '-=' | '*=' | '/=') expr #CompareExpr
+    | expr op=('<' | '>' | '<=' | '>=' | '==' | '!=') expr #CompareExpr
+    | expr op=('+=' | '-=' | '*=' | '/=') expr #CompoundAssign
     | expr op= ('&&' | '||') expr #BinaryOp
     | value = INTEGER #IntegerLiteral
     | value = BOOLEAN #BooleanLiteral

@@ -4,6 +4,7 @@ import pt.up.fe.comp.jmm.analysis.table.MethodSymbol;
 import pt.up.fe.comp.jmm.analysis.table.Symbol;
 import pt.up.fe.comp.jmm.analysis.table.SymbolTable;
 import pt.up.fe.comp.jmm.analysis.table.type.JmmType;
+import pt.up.fe.comp.jmm.analysis.table.type.impls.JmmArrayType;
 import pt.up.fe.comp.jmm.analysis.table.type.impls.JmmClassType;
 import pt.up.fe.comp.jmm.ast.JmmNode;
 import pt.up.fe.comp2026.ast.TypeUtils;
@@ -11,7 +12,6 @@ import pt.up.fe.comp2026.symboltable.JmmSymbolTable;
 
 import java.util.HashSet;
 import java.util.Optional;
-import java.util.Set;
 
 import static pt.up.fe.comp2026.jmm.ast.JmmKind.*;
 
@@ -24,12 +24,12 @@ public class AssignmentTypeCheck extends AnalysisVisitor {
         addVisit(METHOD_DECL, this::visitMethodDecl);
         addVisit(VAR_DECL, this::visitVarDecl);
         addVisit(ASSIGN_STMT, this::visitAssignStmt);
+        addVisit(ARRAY_ASSIGNMENT, this::visitAssignStmt);
     }
 
     private Void visitMethodDecl(JmmNode method, SymbolTable table) {
         var signature = TypeUtils.with(table).getMethodDeclSignature(method);
         currentMethod = table.getMethod(signature).orElse(null);
-        if (currentMethod == null)return null;
         return null;
     }
 
@@ -45,7 +45,7 @@ public class AssignmentTypeCheck extends AnalysisVisitor {
         var rhsType = tu.getExprType(initExpr);
         if (rhsType == null) return null;
 
-        if (!isCompatible(lhsType, rhsType, table))
+        if (!isCompatibleForAssignment(lhsType, rhsType, initExpr, table))
             addReport(newError(node,
                     "Cannot assign'" + rhsType + "' to '" + lhsType + "'."));
 
@@ -56,7 +56,6 @@ public class AssignmentTypeCheck extends AnalysisVisitor {
         var tu = TypeUtils.with(table);
         var varName = node.get("var");
 
-        // resolve LHS type — params and locals first, then fields
         JmmType lhsType = null;
         if (currentMethod != null) {
             lhsType = currentMethod.getParameter(varName)
@@ -67,18 +66,35 @@ public class AssignmentTypeCheck extends AnalysisVisitor {
         if (lhsType == null)
             lhsType = table.getField(varName).map(Symbol::type).orElse(null);
 
-        // undeclared — IdentifierCheck already reported it
         if (lhsType == null) return null;
 
-        var rhsType = tu.getExprType(node.getChild(0));
+        var rhsType = tu.getExprType(node.getChild(node.getNumChildren() - 1));
         if (rhsType == null) return null;
 
-        if (!isCompatible(lhsType, rhsType, table))
-            addReport(newError(node,
-                    "Cannot assign '" + rhsType + "' to '" + lhsType + "'."));
+        for (int i = 1; i < node.getNumChildren(); i++) {
+            lhsType = tu.getArrayElementType(lhsType);
+            if (lhsType == null) return null;
+        }
+
+        if (isCompatibleForAssignment(lhsType, rhsType, node.getChild(node.getNumChildren() - 1), table)) {
+            return null;
+        }
+
+        addReport(newError(node,
+                "Cannot assign '" + rhsType + "' to '" + lhsType + "'."));
 
         return null;
     }
+
+    private boolean isCompatibleForAssignment(JmmType target, JmmType source, JmmNode sourceExpr, SymbolTable table) {
+        if (isCompatible(target, source, table)) return true;
+        if (!NEW_ARRAY.check(sourceExpr)) return false;
+        if (!(target instanceof JmmArrayType(JmmType targetBase, int targetDim))) return false;
+        if (!(source instanceof JmmArrayType(JmmType sourceBase, int sourceDim))) return false;
+
+        return targetBase.equals(sourceBase) && targetDim > sourceDim && sourceDim == 1;
+    }
+
 
     private boolean isCompatible(JmmType target, JmmType source, SymbolTable table) {
         if (target.equals(source)) return true;

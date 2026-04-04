@@ -1,17 +1,18 @@
 package pt.up.fe.comp2026.analysis;
 
 import pt.up.fe.comp.jmm.analysis.table.MethodSymbol;
-import pt.up.fe.comp.jmm.analysis.table.Symbol;
 import pt.up.fe.comp.jmm.analysis.table.SymbolTable;
 import pt.up.fe.comp.jmm.analysis.table.reflection.Importer;
+import pt.up.fe.comp.jmm.analysis.table.type.JmmType;
+import pt.up.fe.comp.jmm.analysis.table.type.impls.JmmArrayType;
+import pt.up.fe.comp.jmm.analysis.table.type.impls.JmmClassType;
+import pt.up.fe.comp.jmm.analysis.table.type.impls.JmmPrimitiveType;
 import pt.up.fe.comp.jmm.ast.JmmNode;
 import pt.up.fe.comp2026.ast.TypeUtils;
 import pt.up.fe.comp2026.symboltable.JmmSymbolTable;
-import pt.up.fe.comp2026.symboltable.JmmSymbolTableBuilder;
 
-
+import java.lang.reflect.Constructor;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 
@@ -34,39 +35,185 @@ public class Calls extends AnalysisVisitor{
         List<String> classes = new ArrayList<>();
 
         classes.add(table.getClassName());
-        // Adiciona o nome das Classes Importadas
         classes.addAll(table.getImports());
-        //
 
         boolean classExist = false;
-        for(var className : classes){
-            if(className.endsWith("."+ calledClassName) || className.equals(calledClassName)){
+        for (var className : classes) {
+            if (className.endsWith("." + calledClassName) || className.equals(calledClassName)) {
                 classExist = true;
                 break;
             }
         }
 
-        if(!classExist){
-            var importer = Importer.fromThisClassPath();
-            if(importer.isImplicitImport(calledClassName)){
-                return null;
-            }
+        var importer = Importer.fromThisClassPath();
+        if (!classExist && !importer.isImplicitImport(calledClassName)) {
             addReport(newError(calledClass,
                     "Method '" + calledClassName + "' not found in '" + table.getClassName() + "'."));
             return null;
         }
 
+        var isLocalClass = calledClassName.equals(table.getClassName())
+                || calledClassName.equals(table.getFullyQualifiedName());
+        if (isLocalClass) {
+            return null;
+        }
+
+        var runtimeClass = table.getImportedFullyQualifiedName(calledClassName)
+                .flatMap(importer::tryClassOf)
+                .or(() -> importer.loadImplicit(calledClassName))
+                .or(() -> importer.tryClassOf(calledClassName));
+
+        if (runtimeClass.isEmpty()) {
+            return null;
+        }
+
+        var constructors = runtimeClass.get().getDeclaredConstructors();
+        var argTypes = getConstructorArgTypes(calledClass, table, importer);
+
+        if (argTypes == null) {
+            return null;
+        }
+
+        if (!hasConstructorWithSameArity(constructors, argTypes.size())) {
+            addReport(newError(calledClass, "constructor called with wrong number of Args"));
+            return null;
+        }
+
+        if (!hasCompatibleConstructor(constructors, argTypes)) {
+            addReport(newError(calledClass, "constructor called with wrong type of Args"));
+        }
 
         return null;
 
     }
 
+    private List<Class<?>> getConstructorArgTypes(JmmNode call, SymbolTable table, Importer importer) {
+        var argsNodes = call.getChildren(ARGS);
+        if (argsNodes.isEmpty()) {
+            return List.of();
+        }
+
+        var result = new ArrayList<Class<?>>();
+        for (var arg : argsNodes.getFirst().getChildren()) {
+            var argType = TypeUtils.with(table).getExprType(arg);
+            var runtimeType = toRuntimeClass(argType, table, importer);
+            if (runtimeType.isEmpty()) {
+                return null;
+            }
+            result.add(runtimeType.get());
+        }
+
+        return result;
+    }
+
+    private Optional<Class<?>> toRuntimeClass(JmmType type, SymbolTable table, Importer importer) {
+        switch (type) {
+            case null -> {
+                return Optional.empty();
+            }
+            case JmmPrimitiveType primitiveType -> {
+                return Optional.of(switch (primitiveType) {
+                    case INT -> int.class;
+                    case BOOLEAN -> boolean.class;
+                    case DOUBLE -> double.class;
+                    case FLOAT -> float.class;
+                    case BYTE -> byte.class;
+                    case SHORT -> short.class;
+                    case CHAR -> char.class;
+                    case LONG -> long.class;
+                    default -> void.class;
+                });
+            }
+            case JmmClassType classType -> {
+                var name = classType.name();
+                return table.getImportedFullyQualifiedName(name)
+                        .flatMap(importer::tryClassOf)
+                        .or(() -> importer.loadImplicit(name))
+                        .or(() -> importer.tryClassOf(name));
+            }
+            default -> {
+            }
+        }
+
+        return Optional.empty();
+    }
+
+    private boolean hasConstructorWithSameArity(Constructor<?>[] constructors, int arity) {
+        for (var constructor : constructors) {
+            if (constructor.getParameterCount() == arity) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private boolean hasCompatibleConstructor(Constructor<?>[] constructors, List<Class<?>> argTypes) {
+        for (var constructor : constructors) {
+            var params = constructor.getParameterTypes();
+            if (params.length != argTypes.size()) {
+                continue;
+            }
+
+            boolean compatible = true;
+            for (int i = 0; i < params.length; i++) {
+                if (!isCompatibleType(params[i], argTypes.get(i))) {
+                    compatible = false;
+                    break;
+                }
+            }
+
+            if (compatible) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private boolean isCompatibleType(Class<?> expected, Class<?> actual) {
+        if (expected.equals(actual)) {
+            return true;
+        }
+
+        if (expected.isPrimitive()) {
+            return (expected == int.class && actual == Integer.class)
+                    || (expected == boolean.class && actual == Boolean.class)
+                    || (expected == double.class && actual == Double.class)
+                    || (expected == float.class && actual == Float.class)
+                    || (expected == byte.class && actual == Byte.class)
+                    || (expected == short.class && actual == Short.class)
+                    || (expected == char.class && actual == Character.class)
+                    || (expected == long.class && actual == Long.class);
+        }
+
+        return expected.isAssignableFrom(actual);
+    }
+
+
     private Void checkCorrectMethodCall(JmmNode calledMethod, SymbolTable table) {
 
         var calledMethodName = calledMethod.get("name");
-        String targetClass = table.getClassName();
 
-        List<MethodSymbol> methodFound = resolveMethods(targetClass, calledMethodName, table);
+        if (METHOD_CALL.check(calledMethod) && "length".equals(calledMethodName)) {
+            var targetType = TypeUtils.with(table).getExprType(calledMethod.getChild(0));
+            var argsNodes = calledMethod.getChildren(ARGS);
+            boolean hasArgs = !argsNodes.isEmpty() && argsNodes.getFirst().getNumChildren() > 0;
+
+            if (targetType instanceof JmmArrayType && !hasArgs) {
+                return null;
+            }
+
+            if (targetType instanceof JmmArrayType) {
+                addReport(newError(calledMethod, "'length' does not take arguments."));
+                return null;
+            }
+
+            addReport(newError(calledMethod, "'length' can only be accessed on arrays."));
+            return null;
+        }
+
+        List<MethodSymbol> methodFound = resolveMethods(calledMethodName, table);
 
         if(methodFound.isEmpty()) {
 
@@ -85,47 +232,42 @@ public class Calls extends AnalysisVisitor{
             argsPassedCount = argPassed.getNumChildren();
         }
 
-        // Parameters of Real Function
+        final int passedCount = argsPassedCount;
+        var methodsWithSameArity = methodFound.stream()
+                .filter(method -> method.parameters().size() == passedCount)
+                .toList();
 
-        boolean foundMethodWithSameArgsCount = false;
-        var trueArgsSize = 0;
-        List<Symbol> trueArgs = new ArrayList<>();
-
-        for(var method : methodFound){
-            trueArgs = method.parameters();
-            trueArgsSize = trueArgs.size();
-
-            if (trueArgsSize == argsPassedCount) {
-                foundMethodWithSameArgsCount = true;
-                break;
-            }
-
-        }
-
-        if(!foundMethodWithSameArgsCount){
+        if(methodsWithSameArity.isEmpty()){
             addReport(newError(calledMethod, "method called with wrong number of Args"));
+            return null;
         }
 
+        for (var candidate : methodsWithSameArity) {
+            var params = candidate.parameters();
+            boolean allArgsMatch = true;
 
-        for(int i = 0; i < trueArgsSize; i++){
-            var realArg = trueArgs.get(i);
-            var realArgType = realArg.type();
+            for (int i = 0; i < params.size(); i++) {
+                assert argPassed != null;
+                var passedArg = argPassed.getChildren().get(i);
+                var passedArgType = TypeUtils.with(table).getExprType(passedArg);
 
-            var passedArg = argPassed.getChildren().get(i);
-            var passedArgType = TypeUtils.with(table).getExprType(passedArg);
-
-            if(!realArgType.equals(passedArgType)){
-                addReport(newError(calledMethod, "method called with wrong type of Args"));
+                if (!params.get(i).type().equals(passedArgType)) {
+                    allArgsMatch = false;
+                    break;
+                }
             }
-
+            if (allArgsMatch) {
+                return null;
+            }
         }
+        addReport(newError(calledMethod, "method called with wrong type of Args"));
 
         return null;
 
     }
 
 
-    private List<MethodSymbol> resolveMethods(String className, String methodName, SymbolTable table) {
+    private List<MethodSymbol> resolveMethods(String methodName, SymbolTable table) {
         List<MethodSymbol> result = new ArrayList<>();
 
 
@@ -135,7 +277,7 @@ public class Calls extends AnalysisVisitor{
             }
         }
 
-        var importNames = ((JmmSymbolTable) table).getImports();
+        var importNames = table.getImports();
         var importer = Importer.fromThisClassPath();
         for (var imp : importNames) {
             Optional<SymbolTable> tableImportOpt = ((JmmSymbolTable) table).getImportedSymbolTable(imp);
