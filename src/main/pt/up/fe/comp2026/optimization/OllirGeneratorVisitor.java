@@ -61,6 +61,7 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
         addVisit(METHOD_DECL, this::visitMethodDecl);
         addVisit(RETURN_STMT, this::visitReturn);
         addVisit(ASSIGN_STMT, this::visitAssignStmt);
+        addVisit(ARRAY_ASSIGNMENT, this::visitAssignStmt);
 //        setDefaultVisit(this::defaultVisit);
     }
 
@@ -84,14 +85,14 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
         // TODO: Several hard-coded things, should be rewritten
 
         var rhs = exprVisitor.visit(node.getChild(0));
+        var tu = new TypeUtils(this.table);
 
         // code to compute self
         // statement has type of lhs
         var varName = node.get(JmmAttributes.ASSIGN_STMT.VAR);
-        JmmType thisType = TypeUtils.intType();
+        JmmType thisType = tu.getExprType(node.getChild(0)); //fix
         String typeString = ollirTypes.toOllirType(thisType);
         var varCode = ollirTypes.sanitizeId(varName) + typeString;
-
 
         var code = new StringBuilder();
 
