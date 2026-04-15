@@ -80,7 +80,7 @@ public class OllirExprGeneratorVisitor extends AJmmVisitor<Void, OllirExprResult
 
     private OllirExprResult visitVarRef(JmmNode node, Void unused) {
 
-        var id = ollirTypes.sanitizeId(node.get("name"));
+        var id = ollirTypes.sanitizeId(node.get("value"));
         JmmType type = types.getExprType(node);
         String ollirType = ollirTypes.toOllirType(type);
 

@@ -22,10 +22,7 @@ public class BooleanCondition extends AnalysisVisitor{
         var ifCondition = ifStmt.getChild(0).getChild(0);
         checkBoolean(ifCondition, table, ifStmt);
 
-        ifStmt.getChildren(JmmKind.ELSEIF_EXPR).forEach(elseif -> {
-            var condition = elseif.getChild(0);
-            checkBoolean(condition, table, elseif);
-        });
+
 
         return null;
     }
