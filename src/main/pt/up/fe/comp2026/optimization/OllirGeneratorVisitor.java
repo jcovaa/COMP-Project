@@ -172,23 +172,25 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
     }
 
     private String visitReturn(JmmNode node, Void unused) {
-
-        System.out.println("[TODO] OllirGeneratorVisitor.visitReturn(): Assuming always returns an integer expression, needs to be expanded");
-        JmmType retType = TypeUtils.intType();
-        var expr = exprVisitor.visit(node.getChild(0));
-
+        var tu = new TypeUtils(this.table);
 
         StringBuilder code = new StringBuilder();
+        var ifExit   = OptUtils.nextLabel("ifExit");
 
-        code.append(expr.getComputation());
-        code.append("ret");
-        code.append(ollirTypes.toOllirType(retType));
-        code.append(SPACE);
+        if (node.getChildren().size()==0){
+            code.append("ret.V");
+        }else {
+            JmmType retType = tu.getExprType(node.getChild(0));
+            var expr = exprVisitor.visit(node.getChild(0));
 
-        code.append(expr.getCode());
+            code.append(expr.getComputation());
+            code.append("ret");
+            code.append(ollirTypes.toOllirType(retType));
+            code.append(SPACE);
+            code.append(expr.getCode());
+        }
 
         code.append(END_STMT);
-
         return code.toString();
     }
 
