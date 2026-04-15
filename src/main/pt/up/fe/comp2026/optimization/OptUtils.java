@@ -63,8 +63,17 @@ public class OptUtils {
     }
 
     private String toPrimitiveOllirType(JmmPrimitiveType type) {
-        System.out.println("[TODO] OptUtils.toPrimitiveOllirType(): Assumes it is always int, needs to be expanded");
-        return "i32";
+        return switch (type) {
+            case INT -> "i32";
+            case BOOLEAN -> "bool";
+            case VOID -> "V";
+            case BYTE -> "i8";
+            case SHORT -> "i16";
+            case LONG -> "i64";
+            case FLOAT -> "f32";
+            case DOUBLE -> "f64";
+            default -> throw new RuntimeException("Unsupported type: " + type);
+        };
     }
 
     public String sanitizeId(String id) {
