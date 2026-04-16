@@ -61,6 +61,8 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
         addVisit(RETURN_STMT, this::visitReturn);
         addVisit(ASSIGN_STMT, this::visitAssignStmt);
         addVisit(IF_STMT, this::visitIfStmt);
+        addVisit(WHILE_STMT, this::visitWhileStmt);
+        addVisit(ASSIGNMENT_STMT, this::visitAssignmentStmt);
         setDefaultVisit(this::defaultVisit);
     }
 
@@ -175,7 +177,6 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
         var tu = new TypeUtils(this.table);
 
         StringBuilder code = new StringBuilder();
-        var ifExit   = OptUtils.nextLabel("ifExit");
 
         if (node.getChildren().size()==0){
             code.append("ret.V");
@@ -280,6 +281,58 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
         node.getChildren().stream().map(this::visit).forEach(code::append);
 
         return code.toString();
+    }
+
+    private String visitWhileStmt(JmmNode node, Void unused){
+        var condition = node.getChild(0);
+        var thenBlock = node.getChild(1);
+
+        var whileCond  = OptUtils.nextLabel("whileCond");
+        var whileTrue  = OptUtils.nextLabel("whileTrue");
+        var whileExit = OptUtils.nextLabel("whileExit");
+
+        var condVisit = exprVisitor.visit(condition);
+
+        var code = new StringBuilder();
+
+
+        code.append(whileCond);
+        code.append(LABEL_SUFFIX);
+        code.append(condVisit.getComputation());
+
+        code.append(IF);
+        code.append("(");
+        code.append(condVisit.getCode());
+        code.append(")");
+        code.append(GOTO);
+        code.append(SPACE);
+        code.append(whileTrue);
+        code.append(END_STMT);
+
+        code.append(GOTO);
+        code.append(SPACE);
+        code.append(whileExit);
+        code.append(END_STMT);
+
+        code.append(whileTrue);
+        code.append(LABEL_SUFFIX);
+        for (var stmt : thenBlock.getChildren()) {
+            code.append(visit(stmt));
+        }
+        code.append(GOTO);
+        code.append(SPACE);
+        code.append(whileCond);
+        code.append(END_STMT);
+
+        code.append(whileExit);
+        code.append(LABEL_SUFFIX);
+        code.append(SPACE);
+
+        return code.toString();
+    }
+
+    private String visitAssignmentStmt(JmmNode node, Void unused) {
+        return visit(node.getChild(0));
     }
 
     /**
