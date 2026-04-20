@@ -30,10 +30,12 @@ public class OptUtils {
     private final AccumulatorMap<String> temporaries;
 
     private final TypeUtils types;
+    private static int labelCounter = 0;
 
     public OptUtils(TypeUtils types) {
         this.types = types;
         this.temporaries = new AccumulatorMap<>();
+        this.labelCounter = 0;
     }
 
 
@@ -48,6 +50,11 @@ public class OptUtils {
         var nextTempNum = temporaries.add(prefix) - 1;
 
         return prefix + nextTempNum;
+    }
+
+    public static String nextLabel(String prefix) {
+
+        return prefix + "_" + labelCounter++;
     }
 
 
