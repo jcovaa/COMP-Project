@@ -380,10 +380,12 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
      */
     private String defaultVisit(JmmNode node, Void unused) {
 
+        var code = new StringBuilder();
+
         for (var child : node.getChildren()) {
-            visit(child);
+            code.append(visit(child, unused));
         }
 
-        return "";
+        return code.toString();
     }
 }
