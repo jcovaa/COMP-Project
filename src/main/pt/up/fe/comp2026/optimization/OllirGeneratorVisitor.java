@@ -80,7 +80,6 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
         return "package " + String.join(".", packageDecl.getObjectAsList("path", String.class)) + ";\n";
     }
 
-
     private String visitAssignStmt(JmmNode node, Void unused) {
         // TODO: Several hard-coded things, should be rewritten
 
@@ -115,8 +114,7 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
 
     private String visitReturn(JmmNode node, Void unused) {
 
-        System.out.println("[TODO] OllirGeneratorVisitor.visitReturn(): Assuming always returns an integer expression, needs to be expanded");
-        JmmType retType = TypeUtils.intType();
+        JmmType retType = currentMethod.returnType();
         var expr = exprVisitor.visit(node.getChild(0));
 
 
@@ -155,9 +153,16 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
         code.append(name);
 
         // params
-        // TODO: Hardcoded for a single parameter, needs to be expanded
-        var paramsCode = visit(node.getChild(1));
-        code.append("(" + paramsCode + ")");
+        code.append("(");
+        var size = node.getChildren(PARAM).size();
+        for(int i = 0; i < node.getChildren(PARAM).size(); i++){
+            var paramCode = visitParam(node.getChildren(PARAM).get(i), unused);
+            if(i < size - 1){
+                code.append(paramCode + ",");
+            }else
+                code.append(paramCode);
+        }
+        code.append(")");
 
         // type
         var retType = ollirTypes.toOllirType(currentMethod.returnType());//table.getReturnType(node.get("name")));
