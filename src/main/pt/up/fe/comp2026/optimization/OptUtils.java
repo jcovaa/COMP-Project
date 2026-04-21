@@ -66,7 +66,19 @@ public class OptUtils {
     }
 
     public String toOllirType(JmmType type) {
-            return "." + toPrimitiveOllirType((JmmPrimitiveType) type);
+            if ( type instanceof JmmArrayType arrayType){
+                return ".array" + toOllirType(arrayType.itemType());
+            }
+
+            if (type instanceof JmmClassType classType) {
+                return "." + sanitizeId(classType.name());
+            }
+
+            if (type instanceof JmmPrimitiveType primitiveType) {
+                return "." + toPrimitiveOllirType(primitiveType);
+            }
+
+        throw new RuntimeException("Unsupported type: " + type);
     }
 
     private String toPrimitiveOllirType(JmmPrimitiveType type) {

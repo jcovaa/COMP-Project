@@ -54,6 +54,7 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
 
         addVisit(PROGRAM, this::visitProgram);
         addVisit(PACKAGE_DECL, this::visitPackageDecl);
+        addVisit(IMPORT_DECL, this::visitImports);
         addVisit(CLASS_DECL, this::visitClass);
         addVisit(VAR_DECL, this::simpleVarDecl);
         addVisit(PARAM, this::visitParam);
@@ -68,17 +69,21 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
 
 
     private String simpleVarDecl(JmmNode varDecl, Void unused) {
-        return varDecl.get("name") + ollirTypes.toOllirType(varDecl.getObject("typeNode", JmmNode.class)) + ";";
+        return ollirTypes.sanitizeId(varDecl.get("name")) + ollirTypes.toOllirType(varDecl.getObject("typeNode", JmmNode.class)) + ";";
     }
 
     private String visitParam(JmmNode varDecl, Void unused) {
-        return varDecl.get("name") + ollirTypes.toOllirType(varDecl.getObject("typeNode", JmmNode.class));
+        return ollirTypes.sanitizeId(varDecl.get("name")) + ollirTypes.toOllirType(varDecl.getObject("typeNode", JmmNode.class));
     }
 
 
 
     private String visitPackageDecl(JmmNode packageDecl, Void unused) {
         return "package " + String.join(".", packageDecl.getObjectAsList("path", String.class)) + ";\n";
+    }
+
+    private String visitImports(JmmNode importDecl, Void unused) {
+        return "import " + String.join(".", importDecl.getObjectAsList("path", String.class)) + ";\n";
     }
 
 
@@ -174,6 +179,7 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
     }
 
     private String visitReturn(JmmNode node, Void unused) {
+
         var tu = new TypeUtils(this.table);
 
         StringBuilder code = new StringBuilder();
@@ -216,9 +222,16 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
         code.append(name);
 
         // params
-        // TODO: Hardcoded for a single parameter, needs to be expanded
-        var paramsCode = visit(node.getChild(1));
-        code.append("(" + paramsCode + ")");
+        code.append("(");
+        var size = node.getChildren(PARAM).size();
+        for(int i = 0; i < node.getChildren(PARAM).size(); i++){
+            var paramCode = visitParam(node.getChildren(PARAM).get(i), unused);
+            if(i < size - 1){
+                code.append(paramCode).append(", ");
+            }else
+                code.append(paramCode);
+        }
+        code.append(")");
 
         // type
         var retType = ollirTypes.toOllirType(currentMethod.returnType());//table.getReturnType(node.get("name")));
@@ -247,21 +260,44 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
         code.append(NL);
         code.append(table.getClassName());
 
+        var superClass = table.getSuper();
+        if (superClass != null && !superClass.isEmpty()) {
+            code.append(" extends ").append(superClass);
+        }
+
         code.append(L_BRACKET);
         code.append(NL);
         code.append(NL);
 
+        code.append(visitFields());
+        code.append(NL);
 
         code.append(buildConstructor());
         code.append(NL);
 
+        code.append(NL);
         for (var child : node.getChildren(METHOD_DECL)) {
             var result = visit(child);
             code.append(result);
         }
 
-
         code.append(R_BRACKET);
+
+        return code.toString();
+    }
+
+    private String visitFields(){
+
+        StringBuilder code = new StringBuilder();
+
+        for(var child: table.getFields()){
+
+            code.append(".field ")
+                    .append(ollirTypes.sanitizeId(child.name()))
+                    .append(ollirTypes.toOllirType(child.type()))
+                    .append(";")
+                    .append(NL);
+        }
 
         return code.toString();
     }
