@@ -83,7 +83,7 @@ methodDecl locals[boolean isStatic=false]
 stmt
     : expr ';' #ExprStmt
     | '{' stmt* '}' #Block
-    | ifExpr (elseifExpr)* elseExpr? #IfStmt
+    | ifExpr elseExpr? #IfStmt
     | 'for' '(' assignStmt? ';' expr? ';' assignStmt? ')' stmt #ForStmt
     | 'while' '(' expr ')' stmt #WhileStmt
     | 'do' stmt 'while' '(' expr ')' ';' #DoWhile
@@ -99,9 +99,6 @@ assignStmt
 ifExpr
     : IF '(' expr ')' stmt;
 
-elseifExpr
-    : ELSE IF '(' expr ')' stmt
-    ;
 
 elseExpr
     : ELSE stmt;
