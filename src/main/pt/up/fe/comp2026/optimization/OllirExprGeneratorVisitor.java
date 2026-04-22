@@ -42,6 +42,7 @@ public class OllirExprGeneratorVisitor extends AJmmVisitor<Void, OllirExprResult
         addVisit(COMPARE_EXPR, this::visitBinExpr);
         addVisit(METHOD_CALL, this::visitCalls);
         addVisit(FUNCTION_CALL, this::visitCalls);
+        addVisit(PARENTESIS, this::visitParentesis);
     }
 
     private OllirExprResult visitNewClass(JmmNode node, Void unused) {
@@ -114,20 +115,47 @@ public class OllirExprGeneratorVisitor extends AJmmVisitor<Void, OllirExprResult
 
     }
 
-    private OllirExprResult visitCalls(JmmNode node, Void unused) {
-        String target;
-        if (FUNCTION_CALL.check(node)) {
-            target = ollirTypes.sanitizeId(table.getClassName());
-        }
-        else {
-            target = getStaticTarget(node.getChild(0));
-            // Implement non static calls
-        }
 
-        var argumentsNode = node.getChildren(ARGS).stream().findFirst().orElse(null);
+    private OllirExprResult visitCalls(JmmNode node, Void unused) {
         StringBuilder computation = new StringBuilder();
         StringBuilder argumentsCode = new StringBuilder();
 
+        String invokeType;
+        String base;
+
+        if (FUNCTION_CALL.check(node)) {
+            invokeType = "invokevirtual";
+            base = "this." + ollirTypes.sanitizeId(table.getClassName());
+        }
+        else {
+            JmmNode receiverNode = node.getChild(0);
+            String staticTarget = getStaticTarget(receiverNode);
+
+            if (staticTarget != null) {
+                invokeType = "invokestatic";
+                base = staticTarget;
+            }
+            else {
+                var receiver = visit(receiverNode);
+                computation.append(receiver.getComputation());
+                invokeType = "invokevirtual";
+                base = receiver.getCode();
+
+                JmmType receiverType = types.getExprType(receiverNode);
+                if (receiverType instanceof JmmArrayType && "length".equals(node.get("name"))) {
+                    String retType = getCallResultType(node);
+                    String callCode = "arraylength(" + base + ")" + retType;
+                    String tmp = ollirTypes.nextTemp() + retType;
+                    computation.append(tmp).append(SPACE)
+                            .append(ASSIGN).append(retType).append(SPACE)
+                            .append(callCode).append(END_STMT);
+
+                    return new OllirExprResult(tmp, computation);
+                }
+            }
+        }
+
+        var argumentsNode = node.getChildren(ARGS).stream().findFirst().orElse(null);
         if (argumentsNode != null) {
             for (var arg : argumentsNode.getChildren()) {
                 var argumentsResult = visit(arg);
@@ -138,7 +166,7 @@ public class OllirExprGeneratorVisitor extends AJmmVisitor<Void, OllirExprResult
 
         String methodName = node.get("name");
         String returnType = getCallResultType(node);
-        String callCode = "invokestatic(" + target + ", \"" + methodName + "\"" + argumentsCode + ")" + returnType;
+        String callCode = invokeType + "(" + base + ", \"" + methodName + "\"" + argumentsCode + ")" + returnType;
 
         if (".V".equals(returnType)) {
             computation.append(callCode).append(END_STMT);
@@ -178,6 +206,10 @@ public class OllirExprGeneratorVisitor extends AJmmVisitor<Void, OllirExprResult
         }
 
         return ollirTypes.toOllirType(exprType);
+    }
+
+    private OllirExprResult visitParentesis(JmmNode node, Void unused) {
+        return visit(node.getChild(0));
     }
 
 }
