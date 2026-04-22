@@ -41,7 +41,9 @@ public class OllirExprGeneratorVisitor extends AJmmVisitor<Void, OllirExprResult
     protected void buildVisitor() {
         addVisit(VAR_REF_EXPR, this::visitVarRef);
         addVisit(BINARY_EXPR, this::visitBinExpr);
+        addVisit(METHOD_CALL, this::visitMethodCall);
         addVisit(INTEGER_LITERAL, this::visitInteger);
+        addVisit(BOOLEAN_LITERAL, this::visitBoolean);
         addVisit(NEW_CLASS, this::visitNewClass);
         addVisit(COMPARE_EXPR, this::visitBinExpr);
         addVisit(ARRAY_ACESS, this::visitArrayAccess);
@@ -69,10 +71,40 @@ public class OllirExprGeneratorVisitor extends AJmmVisitor<Void, OllirExprResult
         return new OllirExprResult(tmpVar, computation.toString());
     }
 
+    private OllirExprResult visitMethodCall(JmmNode node, Void unused) {
+        var methodName = node.get("name");
+
+        JmmType returnType = types.getExprType(node);
+        var type = ollirTypes.toOllirType(returnType);
+
+        var tmp = ollirTypes.nextTemp();
+        var tmpVar = tmp + type;
+
+        var computation = new StringBuilder();
+
+        computation.append(tmpVar)
+                .append(" :=").append(type).append(" ");
+
+        computation.append("invokevirtual(")
+                .append("this ,")
+                .append("\"").append(methodName).append("\"")
+                .append(")")
+                .append(type).append(";\n");
+
+        return new OllirExprResult(tmpVar, computation.toString());
+    }
+
     private OllirExprResult visitInteger(JmmNode node, Void unused) {
         var intType = TypeUtils.intType();
         String ollirIntType = ollirTypes.toOllirType(intType);
         String code = node.get("value") + ollirIntType;
+        return new OllirExprResult(code);
+    }
+
+    private OllirExprResult visitBoolean(JmmNode node, Void unused) {
+        var booleanType = TypeUtils.booleanType();
+        String ollirBooleanType = ollirTypes.toOllirType(booleanType    );
+        String code = node.get("value") + ollirBooleanType;
         return new OllirExprResult(code);
     }
 
