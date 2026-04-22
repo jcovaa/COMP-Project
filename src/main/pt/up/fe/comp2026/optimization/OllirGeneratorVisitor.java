@@ -304,11 +304,22 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
     }
 
     private String buildConstructor() {
-        return """
-                .construct %s().V {
-                    invokespecial(this, "<init>").V; 
+
+        var superClass = table.getSuper();
+
+        if(superClass != null){
+            return """
+                .construct "<init>"().V {
+                    invokespecial(this.%s, "<init>").V; 
                 }
-                """.formatted(table.getClassName()); //change to super
+                """.formatted(superClass);
+        }
+
+        return """
+                .construct "<init>"().V {
+                    invokespecial(this.Object, "<init>").V; 
+                }
+                """;
     }
 
     private String visitProgram(JmmNode node, Void unused) {
