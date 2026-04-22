@@ -8,7 +8,7 @@ import pt.up.fe.comp.jmm.ast.JmmNode;
 import pt.up.fe.comp2026.ast.NodeUtils;
 import pt.up.fe.comp2026.ast.TypeUtils;
 import pt.up.fe.comp2026.jmm.ast.JmmAttributes;
-
+import pt.up.fe.comp.jmm.analysis.table.Symbol;
 
 import java.util.stream.Collectors;
 
@@ -28,6 +28,7 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
     private final String IF = "if";
     private final String GOTO = "goto";
     private final String LABEL_SUFFIX = ":";
+    private final String ARRAY = ".array";
 
 
     private final SymbolTable table;
@@ -64,6 +65,7 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
         addVisit(IF_STMT, this::visitIfStmt);
         addVisit(WHILE_STMT, this::visitWhileStmt);
         addVisit(ASSIGNMENT_STMT, this::visitAssignmentStmt);
+        addVisit(ARRAY_ASSIGNMENT, this::visitArrayAssignment);
         setDefaultVisit(this::defaultVisit);
     }
 
@@ -305,7 +307,7 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
     private String buildConstructor() {
         return """
                 .construct %s().V {
-                    invokespecial(this, "<init>").V; 
+                    invokespecial(<this>, "<init>").V; 
                 }
                 """.formatted(table.getClassName()); //change to super
     }
@@ -369,6 +371,41 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
 
     private String visitAssignmentStmt(JmmNode node, Void unused) {
         return visit(node.getChild(0));
+    }
+
+    private String visitArrayAssignment(JmmNode node, Void unused) {
+        var code = new StringBuilder();
+
+        var variable = ollirTypes.sanitizeId(node.get("var"));
+        var type = currentMethod.getLocalVariable(variable)
+                .or(() -> currentMethod.getParameter(variable))
+                .map(Symbol::type)
+                .orElseThrow();
+
+        var arrayType = ollirTypes.toOllirType(type);
+        var baseType =  ollirTypes.toOllirType(type.asArray().itemType());
+
+
+        var index = exprVisitor.visit(node.getChild(0));
+        var value = exprVisitor.visit(node.getChild(1));
+
+        code.append(index.getComputation());
+        code.append(value.getComputation());
+
+        code.append(variable);
+        code.append(arrayType);
+        code.append("[");
+        code.append(index.getCode());
+        code.append("]");
+        code.append(baseType);
+        code.append(SPACE);
+        code.append(ASSIGN);
+        code.append(baseType);
+        code.append(SPACE);
+        code.append(value.getCode());
+        code.append(END_STMT);
+
+        return code.toString();
     }
 
     /**
