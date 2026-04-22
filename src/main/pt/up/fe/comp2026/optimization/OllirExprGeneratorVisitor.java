@@ -21,6 +21,7 @@ public class OllirExprGeneratorVisitor extends AJmmVisitor<Void, OllirExprResult
     private static final String SPACE = " ";
     private static final String ASSIGN = ":=";
     private final String END_STMT = ";\n";
+    private final String NEW = "new ";
 
     private final SymbolTable table;
 
@@ -43,6 +44,7 @@ public class OllirExprGeneratorVisitor extends AJmmVisitor<Void, OllirExprResult
         addVisit(NEW_CLASS, this::visitNewClass);
         addVisit(COMPARE_EXPR, this::visitBinExpr);
         addVisit(ARRAY_ACESS, this::visitArrayAccess);
+        //addVisit(NEW_ARRAY, this::visitNewArray);
     }
 
     private OllirExprResult visitNewClass(JmmNode node, Void unused) {
@@ -141,6 +143,31 @@ public class OllirExprGeneratorVisitor extends AJmmVisitor<Void, OllirExprResult
         computation.append(END_STMT);
 
         return new OllirExprResult(code, computation.toString());
+    }
 
+    private OllirExprResult visitNewArray(JmmNode node, Void unused){
+        StringBuilder computation = new StringBuilder();
+
+        var index = visit(node.getChild(1));
+
+        computation.append(index.getComputation());
+
+        JmmType type = types.getExprType(node);
+        String ollirType = ollirTypes.toOllirType(type);
+        String code = ollirTypes.nextTemp() + ollirType;
+
+        computation.append(code);
+        computation.append(SPACE);
+        computation.append(ASSIGN);
+        computation.append(ollirType);
+        computation.append(SPACE);
+        computation.append(NEW);
+        computation.append("new(array, ");
+        computation.append(index.getCode());
+        computation.append(")");
+        computation.append(ollirType);
+        computation.append(END_STMT);
+
+        return new OllirExprResult(code, computation.toString());
     }
 }

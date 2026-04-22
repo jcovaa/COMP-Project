@@ -28,7 +28,6 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
     private final String IF = "if";
     private final String GOTO = "goto";
     private final String LABEL_SUFFIX = ":";
-    private final String ARRAY = ".array";
 
 
     private final SymbolTable table;
