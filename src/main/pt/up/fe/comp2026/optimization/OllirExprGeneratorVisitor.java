@@ -8,6 +8,7 @@ import pt.up.fe.comp.jmm.ast.AJmmVisitor;
 import pt.up.fe.comp.jmm.ast.JmmNode;
 import pt.up.fe.comp2026.ast.AccessType;
 import pt.up.fe.comp2026.ast.TypeUtils;
+import pt.up.fe.comp.jmm.analysis.table.Symbol;
 
 import java.util.stream.Collectors;
 
@@ -44,7 +45,7 @@ public class OllirExprGeneratorVisitor extends AJmmVisitor<Void, OllirExprResult
         addVisit(NEW_CLASS, this::visitNewClass);
         addVisit(COMPARE_EXPR, this::visitBinExpr);
         addVisit(ARRAY_ACESS, this::visitArrayAccess);
-        //addVisit(NEW_ARRAY, this::visitNewArray);
+        addVisit(NEW_ARRAY, this::visitNewArray);
     }
 
     private OllirExprResult visitNewClass(JmmNode node, Void unused) {
@@ -161,7 +162,6 @@ public class OllirExprGeneratorVisitor extends AJmmVisitor<Void, OllirExprResult
         computation.append(ASSIGN);
         computation.append(ollirType);
         computation.append(SPACE);
-        computation.append(NEW);
         computation.append("new(array, ");
         computation.append(index.getCode());
         computation.append(")");

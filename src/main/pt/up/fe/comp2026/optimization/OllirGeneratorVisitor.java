@@ -306,7 +306,7 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
     private String buildConstructor() {
         return """
                 .construct %s().V {
-                    invokespecial(<this>, "<init>").V; 
+                    invokespecial(this, "<init>").V; 
                 }
                 """.formatted(table.getClassName()); //change to super
     }
@@ -406,6 +406,8 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
 
         return code.toString();
     }
+
+
 
     /**
      * Default visitor. Visits every child node and return an empty string.
