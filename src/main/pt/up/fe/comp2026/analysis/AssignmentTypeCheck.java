@@ -132,6 +132,10 @@ public class AssignmentTypeCheck extends AnalysisVisitor {
     }
 
     private boolean isSubtypeOf(String sourceClassName, String targetClassName, SymbolTable table) {
+        if ("java.lang.Object".equals(targetClassName) || "Object".equals(targetClassName)) {
+            return true;
+        }
+
         var visited = new HashSet<String>();
         Optional<SymbolTable> current = resolveClassTable(sourceClassName, table);
 
