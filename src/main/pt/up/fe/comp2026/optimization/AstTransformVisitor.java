@@ -12,7 +12,6 @@ public class AstTransformVisitor extends AJmmVisitor<Void, Void>{
 
     @Override
     protected void buildVisitor() {
-        // Define como visitar cada tipo de nó
         addVisit(FOR_STMT, this::visitForStmt);
         addVisit(NEW_ARRAY_INITIALIZER, this::visitNewArrayInitializer);
         setDefaultVisit(this::defaultVisit);
