@@ -64,6 +64,7 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
         addVisit(IF_STMT, this::visitIfStmt);
         addVisit(WHILE_STMT, this::visitWhileStmt);
         addVisit(ASSIGNMENT_STMT, this::visitAssignmentStmt);
+        addVisit(EXPR_STMT, this::visitExprStmt);  // Change later
         addVisit(ARRAY_ASSIGNMENT, this::visitArrayAssignment);
         setDefaultVisit(this::defaultVisit);
     }
@@ -90,32 +91,56 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
 
     private String visitAssignStmt(JmmNode node, Void unused) {
         var rhs = exprVisitor.visit(node.getChild(0));
-        var tu = new TypeUtils(this.table);
 
-        // code to compute self
-        // statement has type of lhs
         var varName = node.get(JmmAttributes.ASSIGN_STMT.VAR);
-        JmmType thisType = tu.getExprType(node.getChild(0));
+        JmmType thisType = getAssignableType(varName);
         String typeString = ollirTypes.toOllirType(thisType);
-        var varCode = ollirTypes.sanitizeId(varName) + typeString;
+
 
         var code = new StringBuilder();
-
-        // code to compute the children
         code.append(rhs.getComputation());
 
-        code.append(varCode);
-        code.append(SPACE);
+        boolean isField = isClassField(varName);
 
-        code.append(ASSIGN);
-        code.append(typeString);
-        code.append(SPACE);
-
-        code.append(rhs.getCode());
-
-        code.append(END_STMT);
+        if (isField) {
+            code.append("putfield(this.")
+                    .append(ollirTypes.sanitizeId(table.getClassName()))
+                    .append(", ").append(ollirTypes.sanitizeId(varName))
+                    .append(typeString).append(", ")
+                    .append(rhs.getCode()).append(").V")
+                    .append(END_STMT);
+        }
+        else {
+            var varCode = ollirTypes.sanitizeId(varName) + typeString;
+            code.append(varCode).append(SPACE)
+                    .append(ASSIGN).append(typeString).append(SPACE)
+                    .append(rhs.getCode())
+                    .append(END_STMT);
+        }
 
         return code.toString();
+    }
+
+    private JmmType getAssignableType(String varName) {
+        if (currentMethod != null) {
+            var local = currentMethod.getLocalVariable(varName);
+            if (local.isPresent()) return local.get().type();
+
+            var param = currentMethod.getParameter(varName);
+            if (param.isPresent()) return param.get().type();
+        }
+
+        return table.getField(varName)
+                .map(field -> field.type())
+                .orElseThrow();
+    }
+
+    private boolean isClassField(String varName) {
+        if (currentMethod != null) {
+            if (currentMethod.getLocalVariable(varName).isPresent()) return false;
+            if (currentMethod.getParameter(varName).isPresent()) return false;
+        }
+        return table.getField(varName).isPresent();
     }
 
     private String visitIfStmt(JmmNode node, Void unused){
@@ -463,5 +488,14 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
         }
 
         return code.toString();
+    }
+
+    // Change later
+    private String visitExprStmt(JmmNode node, Void unused) {
+        var expr = node.getChild(0); // the actual expression (e.g. METHOD_CALL)
+        var result = exprVisitor.visit(expr); // call the expression visitor
+
+        // Expression statements only need the generated computation.
+        return result.getComputation();
     }
 }
