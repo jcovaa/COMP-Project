@@ -22,8 +22,6 @@ public class BooleanCondition extends AnalysisVisitor{
         var ifCondition = ifStmt.getChild(0).getChild(0);
         checkBoolean(ifCondition, table, ifStmt);
 
-
-
         return null;
     }
 

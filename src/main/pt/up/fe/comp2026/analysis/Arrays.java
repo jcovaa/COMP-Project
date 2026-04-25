@@ -83,10 +83,8 @@ public class Arrays extends AnalysisVisitor{
 
         var argsNode = node.getChild(1);
 
-
-
         for (int i = 0; i < argsNode.getNumChildren(); i++) {
-            var child = argsNode.getChild(i); // cada elemento
+            var child = argsNode.getChild(i);
             var exprType = tu.getExprType(child);
             if (exprType != null && !exprType.equals(baseType)) {
                 addReport(newError(child, "Array initializer element must be of type " + baseType + "."));
