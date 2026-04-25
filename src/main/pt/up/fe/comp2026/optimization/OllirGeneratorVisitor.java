@@ -91,32 +91,37 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
 
     private String visitAssignStmt(JmmNode node, Void unused) {
         var rhs = exprVisitor.visit(node.getChild(0));
-        var tu = new TypeUtils(this.table);
 
-        // code to compute self
-        // statement has type of lhs
         var varName = node.get(JmmAttributes.ASSIGN_STMT.VAR);
-        JmmType thisType = tu.getExprType(node.getChild(0));
+        JmmType thisType = getAssignableType(varName);
         String typeString = ollirTypes.toOllirType(thisType);
         var varCode = ollirTypes.sanitizeId(varName) + typeString;
 
         var code = new StringBuilder();
-
-        // code to compute the children
         code.append(rhs.getComputation());
-
         code.append(varCode);
         code.append(SPACE);
-
         code.append(ASSIGN);
         code.append(typeString);
         code.append(SPACE);
-
         code.append(rhs.getCode());
-
         code.append(END_STMT);
 
         return code.toString();
+    }
+
+    private JmmType getAssignableType(String varName) {
+        if (currentMethod != null) {
+            var local = currentMethod.getLocalVariable(varName);
+            if (local.isPresent()) return local.get().type();
+
+            var param = currentMethod.getParameter(varName);
+            if (param.isPresent()) return param.get().type();
+        }
+
+        return table.getField(varName)
+                .map(field -> field.type())
+                .orElseThrow();
     }
 
     private String visitIfStmt(JmmNode node, Void unused){
