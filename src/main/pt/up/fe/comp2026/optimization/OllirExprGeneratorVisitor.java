@@ -212,11 +212,28 @@ public class OllirExprGeneratorVisitor extends AJmmVisitor<Void, OllirExprResult
     private String getCallResultType(JmmNode node) {
         JmmType exprType = types.getExprType(node);
 
-        if (exprType == null) {
-            return ".V";
+        if (exprType != null) {
+            return ollirTypes.toOllirType(exprType);
         }
 
-        return ollirTypes.toOllirType(exprType);
+        var parent = node.getParent();
+        if (parent != null && ASSIGN_STMT.check(parent)) {
+            var varName = parent.get("var");
+            var methodDecl = parent.getAncestor(METHOD_DECL).orElse(null);
+            if (methodDecl != null) {
+                var method = table.getMethod(types.getMethodDeclSignature(methodDecl)).orElse(null);
+                if (method != null) {
+                    var type = method.getLocalVariable(varName)
+                            .or(() -> method.getParameter(varName))
+                            .map(s -> s.type())
+                            .or(() -> table.getField(varName).map(f -> f.type()))
+                            .orElse(null);
+                    if (type != null) return ollirTypes.toOllirType(type);
+                }
+            }
+        }
+
+        return ".V";
     }
 
     private OllirExprResult visitParentesis(JmmNode node, Void unused) {
