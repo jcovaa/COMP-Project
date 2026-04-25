@@ -41,6 +41,7 @@ public class OllirExprGeneratorVisitor extends AJmmVisitor<Void, OllirExprResult
         addVisit(BINARY_EXPR, this::visitBinExpr);
         addVisit(INTEGER_LITERAL, this::visitInteger);
         addVisit(BOOLEAN_LITERAL, this::visitBoolean);
+        addVisit(BINARY_OP, this::visitBinaryOp);
         addVisit(NEW_CLASS, this::visitNewClass);
         addVisit(COMPARE_EXPR, this::visitBinExpr);
         addVisit(METHOD_CALL, this::visitCalls);
@@ -84,6 +85,28 @@ public class OllirExprGeneratorVisitor extends AJmmVisitor<Void, OllirExprResult
         String ollirBooleanType = ollirTypes.toOllirType(booleanType);
         String code = node.get("value") + ollirBooleanType;
         return new OllirExprResult(code);
+    }
+
+    private OllirExprResult visitBinaryOp(JmmNode node, Void unused) {
+        var op = node.get("op");
+
+        var lhs = visit(node.getChild(0));
+        var rhs = visit(node.getChild(1));
+
+        StringBuilder computation = new StringBuilder();
+        computation.append(lhs.getComputation());
+        computation.append(rhs.getComputation());
+
+        String resOllirType = ".bool";
+        String code = ollirTypes.nextTemp() + resOllirType;
+
+        computation.append(code).append(SPACE)
+                .append(ASSIGN).append(resOllirType).append(SPACE)
+                .append(lhs.getCode()).append(SPACE)
+                .append(op).append(resOllirType).append(SPACE)
+                .append(rhs.getCode()).append(END_STMT);
+
+        return new OllirExprResult(code, computation);
     }
 
     private OllirExprResult visitBinExpr(JmmNode node, Void unused) {

@@ -95,17 +95,28 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
         var varName = node.get(JmmAttributes.ASSIGN_STMT.VAR);
         JmmType thisType = getAssignableType(varName);
         String typeString = ollirTypes.toOllirType(thisType);
-        var varCode = ollirTypes.sanitizeId(varName) + typeString;
+
 
         var code = new StringBuilder();
         code.append(rhs.getComputation());
-        code.append(varCode);
-        code.append(SPACE);
-        code.append(ASSIGN);
-        code.append(typeString);
-        code.append(SPACE);
-        code.append(rhs.getCode());
-        code.append(END_STMT);
+
+        boolean isField = isClassField(varName);
+
+        if (isField) {
+            code.append("putfield(this.")
+                    .append(ollirTypes.sanitizeId(table.getClassName()))
+                    .append(", ").append(ollirTypes.sanitizeId(varName))
+                    .append(typeString).append(", ")
+                    .append(rhs.getCode()).append(").V")
+                    .append(END_STMT);
+        }
+        else {
+            var varCode = ollirTypes.sanitizeId(varName) + typeString;
+            code.append(varCode).append(SPACE)
+                    .append(ASSIGN).append(typeString).append(SPACE)
+                    .append(rhs.getCode())
+                    .append(END_STMT);
+        }
 
         return code.toString();
     }
@@ -122,6 +133,14 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
         return table.getField(varName)
                 .map(field -> field.type())
                 .orElseThrow();
+    }
+
+    private boolean isClassField(String varName) {
+        if (currentMethod != null) {
+            if (currentMethod.getLocalVariable(varName).isPresent()) return false;
+            if (currentMethod.getParameter(varName).isPresent()) return false;
+        }
+        return table.getField(varName).isPresent();
     }
 
     private String visitIfStmt(JmmNode node, Void unused){
