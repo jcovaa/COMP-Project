@@ -94,19 +94,56 @@ public class OllirExprGeneratorVisitor extends AJmmVisitor<Void, OllirExprResult
         var rhs = visit(node.getChild(1));
 
         StringBuilder computation = new StringBuilder();
-        computation.append(lhs.getComputation());
-        computation.append(rhs.getComputation());
-
         String resOllirType = ".bool";
-        String code = ollirTypes.nextTemp() + resOllirType;
+        String tmp = ollirTypes.nextTemp() + resOllirType;
 
-        computation.append(code).append(SPACE)
-                .append(ASSIGN).append(resOllirType).append(SPACE)
-                .append(lhs.getCode()).append(SPACE)
-                .append(op).append(resOllirType).append(SPACE)
-                .append(rhs.getCode()).append(END_STMT);
+        if ("&&".equals(op)) {
+            var andTrue = OptUtils.nextLabel("andTrue");
+            var andFalse = OptUtils.nextLabel("andFalse");
+            var andEnd = OptUtils.nextLabel("andEnd");
 
-        return new OllirExprResult(code, computation);
+            computation.append(lhs.getComputation());
+
+            computation.append("if (").append(lhs.getCode()).append(") goto ").append(andTrue).append(END_STMT);
+            computation.append(andFalse).append(":\n");
+            computation.append(tmp).append(SPACE).append(ASSIGN).append(resOllirType).append(" 0.bool").append(END_STMT);
+            computation.append("goto ").append(andEnd).append(END_STMT);
+
+            computation.append(andTrue).append(":\n");
+            computation.append(rhs.getComputation());
+            computation.append(tmp).append(SPACE).append(ASSIGN).append(resOllirType).append(SPACE).append(rhs.getCode()).append(END_STMT);
+
+            computation.append(andEnd).append(":\n");
+        }
+        else if ("||".equals(op)) {
+            var orTrue = OptUtils.nextLabel("orTrue");
+            var orFalse = OptUtils.nextLabel("orFalse");
+            var orEnd = OptUtils.nextLabel("orEnd");
+
+            computation.append(lhs.getComputation());
+
+            computation.append("if (").append(lhs.getCode()).append(") goto ").append(orTrue).append(END_STMT);
+            computation.append(orFalse).append(":\n");
+            computation.append(rhs.getComputation());
+            computation.append(tmp).append(SPACE).append(ASSIGN).append(resOllirType).append(SPACE).append(rhs.getCode()).append(END_STMT);
+            computation.append("goto ").append(orEnd).append(END_STMT);
+
+            computation.append(orTrue).append(":\n");
+            computation.append(tmp).append(SPACE).append(ASSIGN).append(resOllirType).append(" 1.bool").append(END_STMT);
+
+            computation.append(orEnd).append(":\n");
+        }
+        else {
+            computation.append(lhs.getComputation());
+            computation.append(rhs.getComputation());
+            computation.append(tmp).append(SPACE)
+                    .append(ASSIGN).append(resOllirType).append(SPACE)
+                    .append(lhs.getCode()).append(SPACE)
+                    .append(op).append(resOllirType).append(SPACE)
+                    .append(rhs.getCode()).append(END_STMT);
+        }
+
+        return new OllirExprResult(tmp, computation);
     }
 
     private OllirExprResult visitBinExpr(JmmNode node, Void unused) {
