@@ -25,19 +25,19 @@ public class JmmOptimizationImpl implements JmmOptimization {
     @Override
     public JmmSemanticsResult transformAst(JmmSemanticsResult semanticsResult) {
 
-        var visitor = new ForTransformVisitor();
+        var visitor = new AstTransformVisitor();
         var propagation = new PropagationVisitor();
         var folding = new FoldingVisitor();
 
         visitor.visit(semanticsResult.getRootNode());
 
 
-        while(propagation.modified || folding.modified) {
+        do {
             propagation.modified = false;
             folding.modified = false;
             propagation.visit(semanticsResult.getRootNode());
             folding.visit(semanticsResult.getRootNode());
-        }
+        } while(propagation.modified || folding.modified);
 
         return semanticsResult;
     }

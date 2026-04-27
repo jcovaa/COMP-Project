@@ -16,11 +16,11 @@ public class FoldingVisitor extends AJmmVisitor<Void, Void>{
     @Override
     protected void buildVisitor() {
         addVisit(BINARY_EXPR, this::visitBinaryExpr);
+        addVisit(PARENTESIS, this::visitParenthesis);
         setDefaultVisit(this::defaultVisit);
     }
 
 
-    //not tested
     private Void visitBinaryExpr(JmmNode node, Void unused) {
         defaultVisit(node, unused);
 
@@ -47,6 +47,18 @@ public class FoldingVisitor extends AJmmVisitor<Void, Void>{
             node.replace(folded);
             modified = true;
         }
+        return null;
+    }
+
+    private Void visitParenthesis(JmmNode node, Void unused) {
+        var child = node.getChild(0);
+        visit(child);
+
+        if (child.getKind().equals(INTEGER_LITERAL)) {
+            node.replace(child);
+            modified = true;
+        }
+
         return null;
     }
 

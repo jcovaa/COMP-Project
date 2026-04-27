@@ -8,7 +8,7 @@ import pt.up.fe.comp.jmm.ast.JmmNodeImpl;
 import static pt.up.fe.comp2026.jmm.ast.JmmKind.*;
 
 
-public class ForTransformVisitor extends AJmmVisitor<Void, Void>{
+public class AstTransformVisitor extends AJmmVisitor<Void, Void>{
 
     @Override
     protected void buildVisitor() {
@@ -16,7 +16,6 @@ public class ForTransformVisitor extends AJmmVisitor<Void, Void>{
         addVisit(NEW_ARRAY_INITIALIZER, this::visitNewArrayInitializer);
         setDefaultVisit(this::defaultVisit);
     }
-
 
     //not tested
     private Void visitForStmt(JmmNode node, Void unused) {

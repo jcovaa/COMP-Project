@@ -14,7 +14,6 @@ public class PropagationVisitor extends AJmmVisitor<Void, Void>{
     public boolean modified = false;
     private final Map<String, String> constants = new HashMap<>();
 
-    //nao testado
     @Override
     protected void buildVisitor() {
         addVisit(ASSIGN_STMT, this::visitAssignStmt);
@@ -25,10 +24,13 @@ public class PropagationVisitor extends AJmmVisitor<Void, Void>{
 
     private Void visitAssignStmt(JmmNode node, Void unused) {
         var varName = node.get("var");
+
+        visit(node.getChild(0));
+
         var rhs = node.getChild(0);
 
         var kind = rhs.getKind();
-        if (kind.equals(INTEGER_LITERAL.toString()) || kind.equals(BOOLEAN_LITERAL.toString())) {
+        if (kind.equals(INTEGER_LITERAL) || kind.equals(BOOLEAN_LITERAL)) {
             constants.put(varName, rhs.get("value"));
         } else {
             constants.remove(varName);
@@ -43,8 +45,8 @@ public class PropagationVisitor extends AJmmVisitor<Void, Void>{
         var varName = node.get("name");
         var rhs = node.getChild(1);
 
-        if (rhs.getKind().equals(INTEGER_LITERAL.toString()) ||
-                rhs.getKind().equals(BOOLEAN_LITERAL.toString())) {
+        if (rhs.getKind().equals(INTEGER_LITERAL) ||
+                rhs.getKind().equals(BOOLEAN_LITERAL)) {
             constants.put(varName, rhs.get("value"));
         } else {
             constants.remove(varName);
