@@ -1,5 +1,6 @@
 package pt.up.fe.comp2026.optimization;
 
+import pt.up.fe.comp.jmm.analysis.table.MethodSymbol;
 import pt.up.fe.comp.jmm.analysis.table.SymbolTable;
 import pt.up.fe.comp.jmm.analysis.table.type.JmmType;
 import pt.up.fe.comp.jmm.analysis.table.type.impls.JmmArrayType;
@@ -34,6 +35,12 @@ public class OllirExprGeneratorVisitor extends AJmmVisitor<Void, OllirExprResult
         this.ollirTypes = ollirTypes; // We need to pass ollirTypes, to ensure labels are unique
     }
 
+    private MethodSymbol currentMethod;
+
+    public void setMethod(MethodSymbol method) {
+        this.currentMethod = method;
+    }
+
 
     @Override
     protected void buildVisitor() {
@@ -50,6 +57,7 @@ public class OllirExprGeneratorVisitor extends AJmmVisitor<Void, OllirExprResult
         addVisit(OBJECT, this::visitObject);
         addVisit(ARRAY_ACESS, this::visitArrayAccess);
         addVisit(NEW_ARRAY, this::visitNewArray);
+        addVisit(NEGATION, this::visitNegation);
     }
 
     private OllirExprResult visitNewClass(JmmNode node, Void unused) {
@@ -179,6 +187,29 @@ public class OllirExprGeneratorVisitor extends AJmmVisitor<Void, OllirExprResult
         var id = ollirTypes.sanitizeId(node.get("value"));
         JmmType type = types.getExprType(node);
         String ollirType = ollirTypes.toOllirType(type);
+
+        boolean isLocal = false;
+
+        if(currentMethod != null){
+            if(currentMethod.getLocalVariable(id).isPresent() || currentMethod.getParameter(id).isPresent()){
+                isLocal = true;
+            }
+        }
+
+        if(!isLocal && table.getFields().stream().anyMatch(f -> f.name().equals(id))){
+
+            String tmp = ollirTypes.nextTemp() + ollirType;
+
+            StringBuilder computation = new StringBuilder();
+            computation.append(tmp)
+                    .append(SPACE).append(ASSIGN).append(ollirType).append(SPACE)
+                    .append("getfield(this, ")
+                    .append(id).append(ollirType)
+                    .append(")").append(ollirType)
+                    .append(END_STMT);
+
+            return new OllirExprResult(tmp, computation.toString());
+        }
 
 
         String code = id + ollirType;
@@ -357,4 +388,24 @@ public class OllirExprGeneratorVisitor extends AJmmVisitor<Void, OllirExprResult
 
         return new OllirExprResult(code, computation.toString());
     }
+
+    private OllirExprResult visitNegation(JmmNode node, Void unused){
+
+        var operand = visit(node.getChild(0));
+
+        StringBuilder computation = new StringBuilder();
+
+        computation.append(operand.getComputation());
+
+        String resOllirType = ".bool";
+        String tmp = ollirTypes.nextTemp() + resOllirType;
+
+        computation.append(tmp).append(SPACE)
+                .append(ASSIGN).append(resOllirType).append(SPACE)
+                .append("!").append(resOllirType).append(SPACE)
+                .append(operand.getCode()).append(END_STMT);
+
+        return new OllirExprResult(tmp, computation);
+    }
+
 }

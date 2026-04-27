@@ -231,6 +231,8 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
 
         currentMethod = table.getMethod(TypeUtils.with(table).getMethodDeclSignature(node)).orElseThrow();
 
+        exprVisitor.setMethod(currentMethod);
+
         StringBuilder code = new StringBuilder(".method ");
 
         var visibility = node.getOptional("visibility");
@@ -273,6 +275,7 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
         code.append(NL);
 
         currentMethod = null;
+        exprVisitor.setMethod(null);
 
         return code.toString();
     }
