@@ -3,6 +3,7 @@ package pt.up.fe.comp2026.optimization;
 import pt.up.fe.comp.jmm.analysis.JmmSemanticsResult;
 import pt.up.fe.comp.jmm.ollir.JmmOptimization;
 import pt.up.fe.comp.jmm.ollir.OllirResult;
+import pt.up.fe.comp2026.CompilerConfig;
 
 
 import java.util.Collections;
@@ -25,19 +26,21 @@ public class JmmOptimizationImpl implements JmmOptimization {
     @Override
     public JmmSemanticsResult transformAst(JmmSemanticsResult semanticsResult) {
 
-        var visitor = new AstTransformVisitor();
-        var propagation = new PropagationVisitor();
-        var folding = new FoldingVisitor();
+        if(CompilerConfig.getOptimize(semanticsResult.config())){
+            var visitor = new AstTransformVisitor();
+            var propagation = new PropagationVisitor();
+            var folding = new FoldingVisitor();
 
-        visitor.visit(semanticsResult.getRootNode());
+            visitor.visit(semanticsResult.getRootNode());
 
+            do {
+                propagation.modified = false;
+                folding.modified = false;
+                propagation.visit(semanticsResult.getRootNode());
+                folding.visit(semanticsResult.getRootNode());
+            } while(propagation.modified || folding.modified);
 
-        do {
-            propagation.modified = false;
-            folding.modified = false;
-            propagation.visit(semanticsResult.getRootNode());
-            folding.visit(semanticsResult.getRootNode());
-        } while(propagation.modified || folding.modified);
+        }
 
         return semanticsResult;
     }
