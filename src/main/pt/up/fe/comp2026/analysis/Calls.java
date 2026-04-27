@@ -250,8 +250,9 @@ public class Calls extends AnalysisVisitor{
                 assert argPassed != null;
                 var passedArg = argPassed.getChildren().get(i);
                 var passedArgType = TypeUtils.with(table).getExprType(passedArg);
+                var expectedType = params.get(i).type();
 
-                if (!params.get(i).type().equals(passedArgType)) {
+                if (!isTypeCompatible(expectedType, passedArgType, table)) {
                     allArgsMatch = false;
                     break;
                 }
@@ -266,6 +267,62 @@ public class Calls extends AnalysisVisitor{
 
     }
 
+    private boolean isTypeCompatible(JmmType expected, JmmType passed, SymbolTable table) {
+        if (expected == null || passed == null) {
+            return false;
+        }
+
+        if (expected.equals(passed)) {
+            return true;
+        }
+
+        if (expected instanceof JmmClassType expectedClass
+                && passed instanceof JmmClassType passedClass) {
+
+            String currentFqn = table.getFullyQualifiedName();
+            String currentSimple = table.getClassName();
+            boolean passedIsCurrentClass = passedClass.name().equals(currentFqn)
+                    || passedClass.name().equals(currentSimple);
+
+            if (passedIsCurrentClass) {
+                if ("java.lang.Object".equals(expectedClass.name()) || "Object".equals(expectedClass.name())) {
+                    return true;
+                }
+
+                String superClass = table.getSuperFullyQualifiedName();
+                var importer = Importer.fromThisClassPath();
+
+                while (superClass != null) {
+                    if (superClass.equals(expectedClass.name())
+                            || superClass.endsWith("." + expectedClass.name())) {
+                        return true;
+                    }
+
+                    var runtimeSuperOpt = importer.tryClassOf(superClass);
+                    if (runtimeSuperOpt.isPresent()) {
+                        var runtimeSuper = runtimeSuperOpt.get().getSuperclass();
+                        while (runtimeSuper != null) {
+                            var runtimeName = runtimeSuper.getName();
+                            if (runtimeName.equals(expectedClass.name())
+                                    || runtimeName.endsWith("." + expectedClass.name())) {
+                                return true;
+                            }
+                            runtimeSuper = runtimeSuper.getSuperclass();
+                        }
+                    }
+
+                    var superTableOpt = importer.getSymbolTableOf(superClass);
+                    if (superTableOpt.isEmpty()) {
+                        break;
+                    }
+
+                    superClass = superTableOpt.get().getSuperFullyQualifiedName();
+                }
+            }
+        }
+
+        return false;
+    }
 
     private List<MethodSymbol> resolveMethods(String methodName, SymbolTable table) {
         List<MethodSymbol> result = new ArrayList<>();
