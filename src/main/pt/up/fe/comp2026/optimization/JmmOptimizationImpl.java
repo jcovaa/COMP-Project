@@ -25,7 +25,7 @@ public class JmmOptimizationImpl implements JmmOptimization {
     @Override
     public JmmSemanticsResult transformAst(JmmSemanticsResult semanticsResult) {
 
-        var visitor = new AstTransformVisitor();
+        var visitor = new ForTransformVisitor();
         var propagation = new PropagationVisitor();
         var folding = new FoldingVisitor();
 

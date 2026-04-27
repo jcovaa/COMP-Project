@@ -8,7 +8,7 @@ import pt.up.fe.comp.jmm.ast.JmmNodeImpl;
 import static pt.up.fe.comp2026.jmm.ast.JmmKind.*;
 
 
-public class AstTransformVisitor extends AJmmVisitor<Void, Void>{
+public class ForTransformVisitor extends AJmmVisitor<Void, Void>{
 
     @Override
     protected void buildVisitor() {
