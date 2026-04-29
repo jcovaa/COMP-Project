@@ -51,7 +51,6 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
 
     @Override
     protected void buildVisitor() {
-
         addVisit(PROGRAM, this::visitProgram);
         addVisit(PACKAGE_DECL, this::visitPackageDecl);
         addVisit(IMPORT_DECL, this::visitImports);
@@ -66,6 +65,7 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
         addVisit(ASSIGNMENT_STMT, this::visitAssignmentStmt);
         addVisit(EXPR_STMT, this::visitExprStmt);  // Change later
         addVisit(ARRAY_ASSIGNMENT, this::visitArrayAssignment);
+        addVisit(DO_WHILE, this::visitdoWhileStmt);
         setDefaultVisit(this::defaultVisit);
     }
 
@@ -389,6 +389,54 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
     private String visitWhileStmt(JmmNode node, Void unused){
         var condition = node.getChild(0);
         var thenBlock = node.getChild(1);
+
+        var whileCond  = OptUtils.nextLabel("whileCond");
+        var whileTrue  = OptUtils.nextLabel("whileTrue");
+        var whileExit = OptUtils.nextLabel("whileExit");
+
+        var condVisit = exprVisitor.visit(condition);
+
+        var code = new StringBuilder();
+
+
+        code.append(whileCond);
+        code.append(LABEL_SUFFIX);
+        code.append(condVisit.getComputation());
+
+        code.append(IF);
+        code.append("(");
+        code.append(condVisit.getCode());
+        code.append(")");
+        code.append(GOTO);
+        code.append(SPACE);
+        code.append(whileTrue);
+        code.append(END_STMT);
+
+        code.append(GOTO);
+        code.append(SPACE);
+        code.append(whileExit);
+        code.append(END_STMT);
+
+        code.append(whileTrue);
+        code.append(LABEL_SUFFIX);
+        for (var stmt : thenBlock.getChildren()) {
+            code.append(visit(stmt));
+        }
+        code.append(GOTO);
+        code.append(SPACE);
+        code.append(whileCond);
+        code.append(END_STMT);
+
+        code.append(whileExit);
+        code.append(LABEL_SUFFIX);
+        code.append(SPACE);
+
+        return code.toString();
+    }
+
+    private String visitdoWhileStmt(JmmNode node, Void unused){
+        var thenBlock = node.getChild(0);
+        var condition = node.getChild(1);
 
         var whileCond  = OptUtils.nextLabel("whileCond");
         var whileTrue  = OptUtils.nextLabel("whileTrue");

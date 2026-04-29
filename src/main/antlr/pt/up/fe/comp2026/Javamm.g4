@@ -93,7 +93,7 @@ stmt
     ;
 
 assignStmt
-    : var = ID  '=' expr  //ver se ha mais var's
+    : var = ID  '=' expr
     ;
 
 ifExpr
@@ -108,7 +108,6 @@ args
     : expr (',' expr)*
     ;
 
-//checkar ordem
 expr
     : '(' expr ')' #Parentesis
     | NEW type ('[' expr? ']')+ #NewArray
@@ -117,7 +116,7 @@ expr
     | expr ('[' expr ']')+ #ArrayAcess
     | name=ID '(' args? ')' #FunctionCall
     | expr '.' name=ID ('(' args? ')')? #MethodCall
-    | value=THIS #Object //rever
+    | value=THIS #Object
     | value='!' expr #Negation
     | expr op= ('*' | '/' | '%') expr #BinaryExpr
     | expr op= ('+' | '-') expr #BinaryExpr
