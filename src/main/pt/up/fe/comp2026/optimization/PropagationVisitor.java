@@ -12,15 +12,15 @@ import static pt.up.fe.comp2026.jmm.ast.JmmKind.*;
 public class PropagationVisitor extends AJmmVisitor<Void, Void>{
 
     public boolean modified = false;
-    private final Map<String, String> constants = new HashMap<>();
+    private Map<String, String> constants = new HashMap<>();
 
     @Override
     protected void buildVisitor() {
         addVisit(ASSIGN_STMT, this::visitAssignStmt);
         addVisit(VAR_DECL, this::visitVarDecl);
         addVisit(VAR_REF_EXPR, this::visitVarRefExpr);
-        //addVisit(WHILE_STMT, this::visitWhileStmt);
-        //addVisit(IF_STMT, this::visitIfStmt);
+        addVisit(WHILE_STMT, this::visitWhileStmt);
+        addVisit(IF_STMT, this::visitIfStmt);
         setDefaultVisit(this::defaultVisit);
     }
 
@@ -74,14 +74,37 @@ public class PropagationVisitor extends AJmmVisitor<Void, Void>{
         return null;
     }
 
-//    private Void visitWhileStmt(JmmNode node, Void unused) {
-//
-//    }
-//
-//    private Void visitIfStmt(JmmNode node, Void unused) {
-//
-//    }
+    private Void visitWhileStmt(JmmNode node, Void unused) {
 
+        invalidateModifiedVars(node.getChild(1));
+
+        defaultVisit(node, unused);
+
+        return null;
+    }
+
+    private Void visitIfStmt(JmmNode node, Void unused) {
+
+        invalidateModifiedVars(node.getChild(1));
+
+        if (node.getNumChildren() > 2) {
+            invalidateModifiedVars(node.getChild(2));
+        }
+
+        defaultVisit(node, unused);
+
+        return null;
+    }
+
+    private void invalidateModifiedVars(JmmNode node) {
+        if (node.getKind().equals(ASSIGN_STMT)){
+            constants.remove(node.get("var"));
+            return;
+        }
+        for (var child : node.getChildren()) {
+            invalidateModifiedVars(child);
+        }
+    }
 
     private Void defaultVisit(JmmNode node, Void unused) {
         for (var child : node.getChildren()) {
