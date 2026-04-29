@@ -48,6 +48,26 @@ public class JmmOptimizationImpl implements JmmOptimization {
     @Override
     public OllirResult transformOllir(OllirResult ollirResult) {
 
+        var reg = CompilerConfig.getRegisterAllocation(ollirResult.config());
+
+        if(reg != -1){
+
+            if(reg == 0){
+                //
+            }
+
+            var classUnit = ollirResult.getOllirClass();
+            classUnit.buildCFGs();
+
+            for (var method : classUnit.getMethods()) {
+                RegisterAllocation registerAllocation = new RegisterAllocation(method);
+                registerAllocation.allocate(reg);
+            }
+
+            //method.getVarTable(); // update registers
+
+
+        }
         if (ollirResult.config().getOrDefault("debug", "false").equals("true")) {
             System.out.println("OLLIR CODE:");
             System.out.println(ollirResult.getOllirCode());

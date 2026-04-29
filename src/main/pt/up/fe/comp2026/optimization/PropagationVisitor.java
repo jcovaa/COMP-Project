@@ -19,6 +19,8 @@ public class PropagationVisitor extends AJmmVisitor<Void, Void>{
         addVisit(ASSIGN_STMT, this::visitAssignStmt);
         addVisit(VAR_DECL, this::visitVarDecl);
         addVisit(VAR_REF_EXPR, this::visitVarRefExpr);
+        //addVisit(WHILE_STMT, this::visitWhileStmt);
+        //addVisit(IF_STMT, this::visitIfStmt);
         setDefaultVisit(this::defaultVisit);
     }
 
@@ -71,6 +73,14 @@ public class PropagationVisitor extends AJmmVisitor<Void, Void>{
 
         return null;
     }
+
+//    private Void visitWhileStmt(JmmNode node, Void unused) {
+//
+//    }
+//
+//    private Void visitIfStmt(JmmNode node, Void unused) {
+//
+//    }
 
 
     private Void defaultVisit(JmmNode node, Void unused) {
