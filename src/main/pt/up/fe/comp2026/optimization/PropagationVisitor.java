@@ -85,10 +85,13 @@ public class PropagationVisitor extends AJmmVisitor<Void, Void>{
 
     private Void visitIfStmt(JmmNode node, Void unused) {
 
-        invalidateModifiedVars(node.getChild(1));
+        var ifExpr = node.getChild(0);
+        var thenBlock = ifExpr.getChild(1);
 
-        if (node.getNumChildren() > 2) {
-            invalidateModifiedVars(node.getChild(2));
+        invalidateModifiedVars(thenBlock);
+
+        if (node.getNumChildren() > 1) {
+            invalidateModifiedVars(node.getChild(1));
         }
 
         defaultVisit(node, unused);

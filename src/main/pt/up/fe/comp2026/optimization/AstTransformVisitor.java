@@ -30,8 +30,11 @@ public class AstTransformVisitor extends AJmmVisitor<Void, Void>{
         whileStmt.add(condition);
         whileStmt.add(body);
 
+        var parent = node.getParent();
+        int index = parent.getChildren().indexOf(node);
+
         node.replace(init);
-        init.add(whileStmt);
+        parent.add(whileStmt, index + 1);
 
         return null;
     }
