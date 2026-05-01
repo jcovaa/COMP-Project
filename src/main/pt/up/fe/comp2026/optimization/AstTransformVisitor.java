@@ -14,6 +14,7 @@ public class AstTransformVisitor extends AJmmVisitor<Void, Void>{
     protected void buildVisitor() {
         addVisit(FOR_STMT, this::visitForStmt);
         addVisit(NEW_ARRAY_INITIALIZER, this::visitNewArrayInitializer);
+        addVisit(IF_STMT, this::visitIfStmt);
         setDefaultVisit(this::defaultVisit);
     }
 
@@ -32,6 +33,33 @@ public class AstTransformVisitor extends AJmmVisitor<Void, Void>{
 
         node.replace(init);
         init.add(whileStmt);
+
+        return null;
+    }
+
+    private Void visitIfStmt(JmmNode node, Void unused){
+        // If and Else Expr
+        var ifExpr = node.getChild(0);
+        var elseExpr = node.getChild(1);
+
+        // If condition
+        var ifValue = ifExpr.getChild(0);
+
+        var ifStmt = new JmmNodeImpl(IF_STMT);
+
+        if(ifValue.getKind().equals("BooleanLiteral")){
+
+            boolean val = Boolean.getBoolean(ifValue.get("value"));
+            if(val){
+                ifStmt.add(ifExpr);
+                node.replace(ifStmt);
+            }
+
+
+        }
+
+
+
 
         return null;
     }
