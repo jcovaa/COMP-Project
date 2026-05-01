@@ -26,7 +26,7 @@ public class JmmOptimizationImpl implements JmmOptimization {
     @Override
     public JmmSemanticsResult transformAst(JmmSemanticsResult semanticsResult) {
 
-        //if(CompilerConfig.getOptimize(semanticsResult.config())){
+        if(CompilerConfig.getOptimize(semanticsResult.config())){
             var visitor = new AstTransformVisitor();
             var propagation = new PropagationVisitor();
             var folding = new FoldingVisitor();
@@ -40,7 +40,7 @@ public class JmmOptimizationImpl implements JmmOptimization {
                 folding.visit(semanticsResult.getRootNode());
             } while(propagation.modified || folding.modified);
 
-        //}
+        }
 
         return semanticsResult;
     }
