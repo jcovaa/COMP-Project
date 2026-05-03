@@ -13,7 +13,6 @@ public class AstTransformVisitor extends AJmmVisitor<Void, Void>{
     @Override
     protected void buildVisitor() {
         addVisit(FOR_STMT, this::visitForStmt);
-        addVisit(NEW_ARRAY_INITIALIZER, this::visitNewArrayInitializer);
         setDefaultVisit(this::defaultVisit);
     }
 
@@ -38,25 +37,6 @@ public class AstTransformVisitor extends AJmmVisitor<Void, Void>{
 
         return null;
     }
-
-    private Void visitNewArrayInitializer(JmmNode node, Void unused) {
-        var type = node.getChild(0);
-        var args = node.getChild(1);
-        var elements = args.getChildren();
-        int size = elements.size();
-
-        var sizeNode = new JmmNodeImpl(INTEGER_LITERAL);
-        sizeNode.put("value", String.valueOf(size));
-
-        var newArray = new JmmNodeImpl(NEW_ARRAY);
-        newArray.add(type);
-        newArray.add(sizeNode);
-
-        node.replace(newArray);
-
-        return null;
-    }
-
 
     private Void defaultVisit(JmmNode node, Void unused) {
         for (var child : node.getChildren()) {

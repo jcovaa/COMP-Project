@@ -67,7 +67,13 @@ public class OptUtils {
 
     public String toOllirType(JmmType type) {
             if ( type instanceof JmmArrayType arrayType){
-                return ".array" + toOllirType(arrayType.itemType());
+                String base = toOllirType(arrayType.itemType());
+                String result = base;
+                for (int i = 0; i < arrayType.dimension(); i++) {
+                    result = ".array" + base;
+                    base = result;
+                }
+                return result;
             }
 
             if (type instanceof JmmClassType classType) {

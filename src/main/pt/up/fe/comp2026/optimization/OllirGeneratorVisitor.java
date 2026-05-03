@@ -495,32 +495,58 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
                 .map(Symbol::type)
                 .orElseThrow();
 
-        var arrayType = ollirTypes.toOllirType(type);
-        var baseType =  ollirTypes.toOllirType(type.asArray().itemType());
+        int numIndices = node.getNumChildren() - 1;
+        var value = exprVisitor.visit(node.getChild(numIndices));
 
+        JmmType currentType = type;
+        String currentVar = variable + ollirTypes.toOllirType(currentType);
 
-        var index = exprVisitor.visit(node.getChild(0));
-        var value = exprVisitor.visit(node.getChild(1));
+        for (int i = 0; i < numIndices - 1; i++) {
+            var index = exprVisitor.visit(node.getChild(i));
+            code.append(index.getComputation());
 
-        code.append(index.getComputation());
+            JmmType elemType = types.getArrayElementType(currentType);
+            String elemOllirType = ollirTypes.toOllirType(elemType);
+            String temp = ollirTypes.nextTemp() + elemOllirType;
+
+            code.append(temp);
+            code.append(SPACE);
+            code.append(ASSIGN);
+            code.append(elemOllirType);
+            code.append(SPACE);
+            code.append(currentVar);
+            code.append("[");
+            code.append(index.getCode());
+            code.append("]");
+            code.append(elemOllirType);
+            code.append(END_STMT);
+
+            currentType = elemType;
+            currentVar = temp;
+        }
+
+        var lastIndex = exprVisitor.visit(node.getChild(numIndices - 1));
+        code.append(lastIndex.getComputation());
         code.append(value.getComputation());
 
-        code.append(variable);
-        code.append(arrayType);
+        JmmType elemType = types.getArrayElementType(currentType);
+        String elemOllirType = ollirTypes.toOllirType(elemType);
+
+
+        code.append(currentVar);
         code.append("[");
-        code.append(index.getCode());
+        code.append(lastIndex.getCode());
         code.append("]");
-        code.append(baseType);
+        code.append(elemOllirType);
         code.append(SPACE);
         code.append(ASSIGN);
-        code.append(baseType);
+        code.append(elemOllirType);
         code.append(SPACE);
         code.append(value.getCode());
         code.append(END_STMT);
 
         return code.toString();
     }
-
 
 
     /**
