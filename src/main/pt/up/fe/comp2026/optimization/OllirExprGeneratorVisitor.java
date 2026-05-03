@@ -70,6 +70,16 @@ public class OllirExprGeneratorVisitor extends AJmmVisitor<Void, OllirExprResult
 
         var computation = new StringBuilder();
 
+        StringBuilder argumentsCode = new StringBuilder();
+        var argumentsNode = node.getChildren(ARGS).stream().findFirst().orElse(null);
+        if (argumentsNode != null) {
+            for (var arg : argumentsNode.getChildren()) {
+                var argRes = visit(arg);
+                computation.append(argRes.getComputation());
+                argumentsCode.append(", ").append(argRes.getCode());
+            }
+        }
+
         computation.append(tmpVar)
                 .append(" :=").append(type).append(" ")
                 .append("new(").append(className).append(")").append(type)
@@ -77,7 +87,9 @@ public class OllirExprGeneratorVisitor extends AJmmVisitor<Void, OllirExprResult
 
         computation.append("invokespecial(")
                 .append(tmpVar)
-                .append(", \"<init>\").V;\n");
+                .append(", \"<init>\"")
+                .append(argumentsCode.toString())
+                .append(").V;\n");
 
         return new OllirExprResult(tmpVar, computation.toString());
     }

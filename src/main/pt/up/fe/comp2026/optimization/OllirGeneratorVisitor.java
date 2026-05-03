@@ -144,8 +144,28 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
     }
 
     private String visitIfStmt(JmmNode node, Void unused){
-        var ifExpr = node.getChild(0);
+        var firstChild = node.getChild(0);
 
+        if (firstChild.getKind().equals(IF_EXPR) && firstChild.getNumChildren() == 1){
+            var thenBlock = firstChild.getChild(0);
+            var code = new StringBuilder();
+            for (var stmt : thenBlock.getChildren()) {
+                code.append(visit(stmt));
+            }
+            return code.toString();
+        }
+
+        if (firstChild.getKind().equals(ELSE_EXPR)) {
+            var elseBlock = firstChild.getChild(0);
+            var code = new StringBuilder();
+            for (var stmt : elseBlock.getChildren()) {
+                code.append(visit(stmt));
+            }
+            return code.toString();
+
+        }
+
+        var ifExpr = firstChild;
         var condition = ifExpr.getChild(0);
         var thenBlock = ifExpr.getChild(1);
 

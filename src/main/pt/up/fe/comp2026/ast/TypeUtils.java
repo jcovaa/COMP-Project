@@ -164,6 +164,10 @@ public class TypeUtils {
 
         if (method == null) return null;
 
+        if (value.equals(table.getClassName()) || value.equals(table.getFullyQualifiedName())) {
+            return JmmClassType.ofInstance(table.getFullyQualifiedName(), false);
+        }
+
         var param = method.getParameter(value);
         if (param.isPresent()) return param.get().type();
 
