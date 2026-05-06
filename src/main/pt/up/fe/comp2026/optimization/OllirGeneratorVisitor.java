@@ -3,6 +3,7 @@ package pt.up.fe.comp2026.optimization;
 import pt.up.fe.comp.jmm.analysis.table.MethodSymbol;
 import pt.up.fe.comp.jmm.analysis.table.SymbolTable;
 import pt.up.fe.comp.jmm.analysis.table.type.JmmType;
+import pt.up.fe.comp.jmm.analysis.table.type.impls.JmmPrimitiveType;
 import pt.up.fe.comp.jmm.ast.AJmmVisitor;
 import pt.up.fe.comp.jmm.ast.JmmNode;
 import pt.up.fe.comp2026.ast.NodeUtils;
@@ -289,6 +290,10 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
             // rest of its children stmts
             var stmtsCode = stmts.stream().map(this::visit).collect(Collectors.joining("\n   ", "   ", ""));
             code.append(stmtsCode);
+        }
+
+        if (currentMethod.returnType() == JmmPrimitiveType.VOID) {
+            code.append("\n   ret.V;\n");
         }
 
         code.append(R_BRACKET);
