@@ -127,6 +127,6 @@ expr
     | value = BOOLEAN #BooleanLiteral
     | value= ID #VarRefExpr
     | op=('+' | '-') expr #Unary
-    | op=('++' | '--') value=ID #Increment
+    | op=('++' | '--') (value=ID | '(' expr ')') #Increment
     ;
 

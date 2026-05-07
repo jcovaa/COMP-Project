@@ -60,6 +60,7 @@ public class OllirExprGeneratorVisitor extends AJmmVisitor<Void, OllirExprResult
         addVisit(NEGATION, this::visitNegation);
         addVisit(NEW_ARRAY_INITIALIZER, this::visitNewArrayInitializer);
         addVisit(INCREMENT, this::visitIncrement);
+        addVisit(UNARY, this::visitUnary);
 
     }
 
@@ -518,12 +519,59 @@ public class OllirExprGeneratorVisitor extends AJmmVisitor<Void, OllirExprResult
     }
 
     public OllirExprResult visitIncrement(JmmNode node, Void unused) {
-        var id = ollirTypes.sanitizeId(node.get("value"));
+        StringBuilder computation = new StringBuilder();
+        String id;
+        JmmType type;
+
+        if (node.hasAttribute("value")) {
+            id = ollirTypes.sanitizeId(node.get("value"));
+            type = types.getExprType(node);
+        } else {
+            var result = visit(node.getChild(0));
+            computation.append(result.getComputation());
+
+            id = result.getCode().split("\\.")[0];
+            type = types.getExprType(node.getChild(0));
+        }
+
+        String ollirType = ollirTypes.toOllirType(type);
+        String varCode = id + ollirType;
+        String op = node.get("op").equals("++") ? "+" : "-";
+
+        String tmpRes = ollirTypes.nextTemp() + ollirType;
+        computation.append(tmpRes).append(" :=").append(ollirType)
+                .append(" ").append(varCode).append(" ").append(op).append(ollirType)
+                .append(" 1").append(ollirType).append(";\n");
+
+        computation.append(varCode).append(" :=").append(ollirType)
+                .append(" ").append(tmpRes).append(";\n");
+
+        return new OllirExprResult(tmpRes, computation.toString());
+    }
+
+    private OllirExprResult visitUnary(JmmNode node, Void unused) {
+        StringBuilder computation = new StringBuilder();
+
+        var operand = visit(node.getChild(0));
+        computation.append(operand.getComputation());
 
         JmmType type = types.getExprType(node);
         String ollirType = ollirTypes.toOllirType(type);
 
-        return new OllirExprResult(id + ollirType);
+        String tmp = ollirTypes.nextTemp() + ollirType;
+        String op = node.get("op");
+
+        if (op.equals("-")) {
+            computation.append(tmp).append(SPACE)
+                    .append(ASSIGN).append(ollirType).append(SPACE)
+                    .append("0").append(ollirType).append(SPACE)
+                    .append("-").append(ollirType).append(SPACE)
+                    .append(operand.getCode()).append(END_STMT);
+        } else {
+            return operand;
+        }
+
+        return new OllirExprResult(tmp, computation.toString());
     }
 
 }

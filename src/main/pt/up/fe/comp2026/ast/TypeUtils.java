@@ -155,7 +155,22 @@ public class TypeUtils {
     }
 
     public JmmType getVarExprType(JmmNode varRefExpr) {
-        var value = varRefExpr.get("value");
+        String value;
+
+        if(varRefExpr.getKind().equals(INCREMENT)){
+            if(varRefExpr.hasAttribute("value")){
+                value = varRefExpr.get("value");
+            }else{
+                JmmNode current = varRefExpr.getChild(0);
+                while (current.getKind().equals(PARENTESIS)){
+                    current = current.getChild(0);
+                }
+                value = current.get("value");
+            }
+        }else{
+
+            value = varRefExpr.get("value");
+        }
 
         var methodDecl = varRefExpr.getAncestor(JmmKind.METHOD_DECL).orElse(null);
         if (methodDecl == null) return null;

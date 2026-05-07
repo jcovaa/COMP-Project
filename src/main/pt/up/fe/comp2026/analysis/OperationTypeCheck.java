@@ -83,19 +83,23 @@ public class OperationTypeCheck extends AnalysisVisitor {
     private Void visitIncrement(JmmNode node, SymbolTable table) {
         var op = node.get("op");
         var tu = TypeUtils.with(table);
+        JmmType varType;
+
+        if(node.hasAttribute("value")){
+            varType = tu.getVarExprType(node);
+        } else {
+            varType = tu.getExprType(node.getChild(0));
+        }
 
         var temp = node.getParent().getKind();
         boolean isInsideArrayAccess = temp.equals(ARRAY_ACESS);
 
         if (isInsideArrayAccess) {
-            var varName = node.get("value");
-            JmmType varType = tu.getVarExprType(node);
 
             if (varType == null || !varType.isArray()) {
                 addReport(newError(node, "Operand of '" + op + "' must be int, got '" + varType + "'."));
             }
         } else {
-            var varType = tu.getVarExprType(node);
             if (varType == null || !varType.equals(TypeUtils.intType()) || varType.isArray()) {
                 addReport(newError(node, "Operand of '" + op + "' must be int, got '" + varType + "'."));
             }
