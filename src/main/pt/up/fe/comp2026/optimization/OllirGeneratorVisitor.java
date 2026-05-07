@@ -3,6 +3,7 @@ package pt.up.fe.comp2026.optimization;
 import pt.up.fe.comp.jmm.analysis.table.MethodSymbol;
 import pt.up.fe.comp.jmm.analysis.table.SymbolTable;
 import pt.up.fe.comp.jmm.analysis.table.type.JmmType;
+import pt.up.fe.comp.jmm.analysis.table.type.impls.JmmPrimitiveType;
 import pt.up.fe.comp.jmm.ast.AJmmVisitor;
 import pt.up.fe.comp.jmm.ast.JmmNode;
 import pt.up.fe.comp2026.ast.NodeUtils;
@@ -291,6 +292,10 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
             code.append(stmtsCode);
         }
 
+        if (currentMethod.returnType() == JmmPrimitiveType.VOID) {
+            code.append("\n   ret.V;\n");
+        }
+
         code.append(R_BRACKET);
         code.append(NL);
 
@@ -509,17 +514,45 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
     private String visitArrayAssignment(JmmNode node, Void unused) {
         var code = new StringBuilder();
 
-        var variable = ollirTypes.sanitizeId(node.get("var"));
-        var type = currentMethod.getLocalVariable(variable)
-                .or(() -> currentMethod.getParameter(variable))
-                .map(Symbol::type)
-                .orElseThrow();
+        var variable = node.get("var");
+        var trueVariable = ollirTypes.sanitizeId(variable);
+
+        JmmType type;
+        boolean isClassField = false;
+
+        var local = currentMethod.getLocalVariable(variable);
+        if (local.isPresent()) {
+            type = local.get().type();
+        } else {
+            var param = currentMethod.getParameter(variable);
+            if (param.isPresent()) {
+                type = param.get().type();
+            } else {
+                var field = table.getField(variable);
+                if (field.isPresent()) {
+                    type = field.get().type();
+                    isClassField = true;
+                } else {
+                    throw new RuntimeException("Variable " + variable + " not found");
+                }
+            }
+        }
+
+        if (isClassField) {
+            String arrayOllirType = ollirTypes.toOllirType(type);
+            String tmp = ollirTypes.nextTemp() + arrayOllirType;
+            code.append(tmp).append(SPACE).append(ASSIGN).append(arrayOllirType).append(SPACE)
+                    .append("getfield(this.").append(ollirTypes.sanitizeId(table.getClassName()))
+                    .append(", ").append(trueVariable).append(arrayOllirType)
+                    .append(")").append(arrayOllirType).append(END_STMT);
+            trueVariable = tmp;
+        }
 
         int numIndices = node.getNumChildren() - 1;
         var value = exprVisitor.visit(node.getChild(numIndices));
 
         JmmType currentType = type;
-        String currentVar = variable + ollirTypes.toOllirType(currentType);
+        String currentVar = trueVariable + (isClassField ? "" : ollirTypes.toOllirType(currentType));
 
         for (int i = 0; i < numIndices - 1; i++) {
             var index = exprVisitor.visit(node.getChild(i));
@@ -529,17 +562,9 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
             String elemOllirType = ollirTypes.toOllirType(elemType);
             String temp = ollirTypes.nextTemp() + elemOllirType;
 
-            code.append(temp);
-            code.append(SPACE);
-            code.append(ASSIGN);
-            code.append(elemOllirType);
-            code.append(SPACE);
-            code.append(currentVar);
-            code.append("[");
-            code.append(index.getCode());
-            code.append("]");
-            code.append(elemOllirType);
-            code.append(END_STMT);
+            code.append(temp).append(SPACE).append(ASSIGN).append(elemOllirType).append(SPACE)
+                    .append(currentVar).append("[").append(index.getCode()).append("]")
+                    .append(elemOllirType).append(END_STMT);
 
             currentType = elemType;
             currentVar = temp;
@@ -552,18 +577,9 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
         JmmType elemType = types.getArrayElementType(currentType);
         String elemOllirType = ollirTypes.toOllirType(elemType);
 
-
-        code.append(currentVar);
-        code.append("[");
-        code.append(lastIndex.getCode());
-        code.append("]");
-        code.append(elemOllirType);
-        code.append(SPACE);
-        code.append(ASSIGN);
-        code.append(elemOllirType);
-        code.append(SPACE);
-        code.append(value.getCode());
-        code.append(END_STMT);
+        code.append(currentVar).append("[").append(lastIndex.getCode()).append("]")
+                .append(elemOllirType).append(SPACE).append(ASSIGN).append(elemOllirType)
+                .append(SPACE).append(value.getCode()).append(END_STMT);
 
         return code.toString();
     }
