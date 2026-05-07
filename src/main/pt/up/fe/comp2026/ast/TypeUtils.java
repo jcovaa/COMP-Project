@@ -95,7 +95,7 @@ public class TypeUtils {
      */
     public JmmType getExprType(JmmNode expr) {
         return switch (expr.getKind()) {
-            case INTEGER_LITERAL, INCREMENT -> intType();
+            case INTEGER_LITERAL -> intType();
             case BOOLEAN_LITERAL    -> booleanType();
             case VAR_REF_EXPR       -> getVarExprType(expr);
             case BINARY_EXPR        -> getBinExprType(expr);
@@ -111,6 +111,7 @@ public class TypeUtils {
             case METHOD_CALL        -> getMethodCallType(expr);
             case FUNCTION_CALL      -> getFunctionCallType(expr);
             case NEW_ARRAY_INITIALIZER -> getInitializerArray(expr);
+            case INCREMENT -> getIncrementType(expr);
             default -> throw new UnsupportedOperationException(
                     "Can't compute type for expression kind '" + expr.getKind() + "'");
         };
@@ -153,7 +154,7 @@ public class TypeUtils {
         };
     }
 
-    private JmmType getVarExprType(JmmNode varRefExpr) {
+    public JmmType getVarExprType(JmmNode varRefExpr) {
         var value = varRefExpr.get("value");
 
         var methodDecl = varRefExpr.getAncestor(JmmKind.METHOD_DECL).orElse(null);
@@ -321,6 +322,14 @@ public class TypeUtils {
             return dim > 1 ? JmmArrayType.of(itemType, dim - 1) : itemType;
         }
         return null;
+    }
+
+    public JmmType getIncrementType(JmmNode expr) {
+        if (expr.getParent().getKind().equals("ArrayAcess")) {
+            return intType();
+        }
+
+        return getVarExprType(expr);
     }
 
 }

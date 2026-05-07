@@ -59,6 +59,8 @@ public class OllirExprGeneratorVisitor extends AJmmVisitor<Void, OllirExprResult
         addVisit(NEW_ARRAY, this::visitNewArray);
         addVisit(NEGATION, this::visitNegation);
         addVisit(NEW_ARRAY_INITIALIZER, this::visitNewArrayInitializer);
+        addVisit(INCREMENT, this::visitIncrement);
+
     }
 
     private OllirExprResult visitNewClass(JmmNode node, Void unused) {
@@ -351,12 +353,24 @@ public class OllirExprGeneratorVisitor extends AJmmVisitor<Void, OllirExprResult
 
     private OllirExprResult visitArrayAccess(JmmNode node, Void unused){
         StringBuilder computation = new StringBuilder();
+        JmmNode firstChild = node.getChild(0);
 
-        var array = visit(node.getChild(0));
-        computation.append(array.getComputation());
+        String code;
+        JmmType currentType;
 
-        String code = array.getCode();
-        JmmType currentType = types.getExprType(node.getChild(0));
+        boolean isIncrement = firstChild.getKind().equals(INCREMENT);
+
+        if (isIncrement){
+            var id = firstChild.get("value");
+            currentType = types.getVarExprType(firstChild);
+            code = id + ollirTypes.toOllirType(currentType);
+        }else{
+            var array = visit(firstChild);
+            computation.append(array.getComputation());
+            code = array.getCode();
+            currentType = types.getExprType(firstChild);
+        }
+
 
         for (int i = 1; i < node.getNumChildren(); i++) {
             var index = visit(node.getChild(i));
@@ -364,22 +378,47 @@ public class OllirExprGeneratorVisitor extends AJmmVisitor<Void, OllirExprResult
 
             JmmType type = types.getArrayElementType(currentType);
             String ollirType = ollirTypes.toOllirType(type);
-            String temp = ollirTypes.nextTemp() + ollirType;
 
-            computation.append(temp);
-            computation.append(SPACE);
-            computation.append(ASSIGN);
-            computation.append(ollirType);
-            computation.append(SPACE);
-            computation.append(code);
-            computation.append("[");
-            computation.append(index.getCode());
-            computation.append("]");
-            computation.append(ollirType);
-            computation.append(END_STMT);
+            boolean isLast = (i == node.getNumChildren() - 1);
 
-            code = temp;
+            if(isIncrement && isLast){
+                String op = firstChild.get("op").equals("++") ? "+" : "-";
+                String fullAcess = code + "[" + index.getCode() + "]" + ollirType;
+
+                String tempLoad = ollirTypes.nextTemp() + ollirType;
+                computation.append(tempLoad).append(SPACE).append(ASSIGN).append(ollirType).append(SPACE)
+                        .append(fullAcess).append(END_STMT);
+
+                String tempResult = ollirTypes.nextTemp() + ollirType;
+                computation.append(tempResult).append(SPACE).append(ASSIGN).append(ollirType).append(SPACE)
+                        .append(tempLoad).append(SPACE).append(op).append(ollirType).append(SPACE).append("1")
+                        .append(ollirType).append(END_STMT);
+
+                computation.append(fullAcess).append(SPACE).append(ASSIGN).append(ollirType).append(SPACE)
+                        .append(tempResult).append(END_STMT);
+
+                code = tempResult;
+            }else {
+
+                String temp = ollirTypes.nextTemp() + ollirType;
+
+                computation.append(temp);
+                computation.append(SPACE);
+                computation.append(ASSIGN);
+                computation.append(ollirType);
+                computation.append(SPACE);
+                computation.append(code);
+                computation.append("[");
+                computation.append(index.getCode());
+                computation.append("]");
+                computation.append(ollirType);
+                computation.append(END_STMT);
+
+                code = temp;
+            }
+
             currentType = type;
+
         }
 
         return new OllirExprResult(code, computation.toString());
@@ -476,6 +515,15 @@ public class OllirExprGeneratorVisitor extends AJmmVisitor<Void, OllirExprResult
                 .append(operand.getCode()).append(END_STMT);
 
         return new OllirExprResult(tmp, computation);
+    }
+
+    public OllirExprResult visitIncrement(JmmNode node, Void unused) {
+        var id = ollirTypes.sanitizeId(node.get("value"));
+
+        JmmType type = types.getExprType(node);
+        String ollirType = ollirTypes.toOllirType(type);
+
+        return new OllirExprResult(id + ollirType);
     }
 
 }

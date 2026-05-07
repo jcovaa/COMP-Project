@@ -2,6 +2,7 @@ package pt.up.fe.comp2026.analysis;
 
 import pt.up.fe.comp.jmm.analysis.table.MethodSymbol;
 import pt.up.fe.comp.jmm.analysis.table.SymbolTable;
+import pt.up.fe.comp.jmm.analysis.table.type.JmmType;
 import pt.up.fe.comp.jmm.ast.JmmNode;
 import pt.up.fe.comp2026.ast.TypeUtils;
 
@@ -80,36 +81,24 @@ public class OperationTypeCheck extends AnalysisVisitor {
     }
 
     private Void visitIncrement(JmmNode node, SymbolTable table) {
-        var varName = node.get("value");
         var op = node.get("op");
+        var tu = TypeUtils.with(table);
 
-        if (currentMethod == null) return null;
+        var temp = node.getParent().getKind();
+        boolean isInsideArrayAccess = temp.equals(ARRAY_ACESS);
 
-        var param = currentMethod.getParameter(varName);
-        if (param.isPresent()) {
-            var type = param.get().type();
-            if (!type.equals(TypeUtils.intType())) {
-                addReport(newError(node, "Operand of '" + op + "' must be int, got '" + type + "'."));
+        if (isInsideArrayAccess) {
+            var varName = node.get("value");
+            JmmType varType = tu.getVarExprType(node);
+
+            if (varType == null || !varType.isArray()) {
+                addReport(newError(node, "Operand of '" + op + "' must be int, got '" + varType + "'."));
             }
-            return null;
-        }
-
-        var local = currentMethod.getLocalVariable(varName);
-        if (local.isPresent()) {
-            var type = local.get().type();
-            if (!type.equals(TypeUtils.intType())) {
-                addReport(newError(node, "Operand of '" + op + "' must be int, got '" + type + "'."));
+        } else {
+            var varType = tu.getVarExprType(node);
+            if (varType == null || !varType.equals(TypeUtils.intType()) || varType.isArray()) {
+                addReport(newError(node, "Operand of '" + op + "' must be int, got '" + varType + "'."));
             }
-            return null;
-        }
-
-        var field = table.getField(varName);
-        if (field.isPresent()) {
-            var type = field.get().type();
-            if (!type.equals(TypeUtils.intType())) {
-                addReport(newError(node, "Operand of '" + op + "' must be int, got '" + type + "'."));
-            }
-            return null;
         }
 
         return null;
