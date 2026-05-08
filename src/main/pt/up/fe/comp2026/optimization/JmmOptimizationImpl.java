@@ -26,13 +26,16 @@ public class JmmOptimizationImpl implements JmmOptimization {
     @Override
     public JmmSemanticsResult transformAst(JmmSemanticsResult semanticsResult) {
 
+        var visitor = new ForTransformVisitor();
+        visitor.visit(semanticsResult.getRootNode());
+
         if (CompilerConfig.getOptimize(semanticsResult.config())){
-            var visitor = new AstTransformVisitor();
+            var branchelimantion = new BranchEliminationVisitor();
             var propagation = new PropagationVisitor();
             var folding = new FoldingVisitor();
             var deadCode = new DeadCodeVisitor();
 
-            visitor.visit(semanticsResult.getRootNode());
+            branchelimantion.visit(semanticsResult.getRootNode());
 
             do {
                 propagation.modified = false;
