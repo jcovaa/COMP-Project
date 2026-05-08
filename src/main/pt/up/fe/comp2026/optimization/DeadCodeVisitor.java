@@ -1,5 +1,6 @@
 package pt.up.fe.comp2026.optimization;
 
+import pt.up.fe.comp.jmm.analysis.table.SymbolTable;
 import pt.up.fe.comp.jmm.ast.AJmmVisitor;
 import pt.up.fe.comp.jmm.ast.JmmNode;
 
@@ -12,6 +13,11 @@ import static pt.up.fe.comp2026.jmm.ast.JmmKind.*;
 public class DeadCodeVisitor extends AJmmVisitor<Void, Void> {
 
     public boolean modified = false;
+    private final SymbolTable table;
+
+    public DeadCodeVisitor(SymbolTable table) {
+        this.table = table;
+    }
 
     @Override
     protected void buildVisitor() {
@@ -41,13 +47,29 @@ public class DeadCodeVisitor extends AJmmVisitor<Void, Void> {
                 var assignStmt = child.getChild(0);
                 if (ASSIGN_STMT.check(assignStmt)) {
                     String varName = assignStmt.get("var");
-                    if (!readVars.contains(varName)) {
+                    boolean isField = table.getField(varName).isPresent();
+                    if (!isField && !readVars.contains(varName)) {
                         var rhs = assignStmt.getChild(0);
                         if (!hasSideEffects(rhs)) {
                             parent.removeChild(child);
                             changed = true;
                             continue;
                         }
+                    }
+                }
+            }
+
+            if (ARRAY_ASSIGNMENT.check(child)) {
+                String varName = child.get("var");
+                boolean isField = table.getField(varName).isPresent();
+                boolean isParam = isMethodParam(child, varName);
+                if (!isField && !isParam && !readVars.contains(varName)) {
+                    var indexExpr = child.getChild(0);
+                    var valueExpr = child.getChild(1);
+                    if (!hasSideEffects(indexExpr) && !hasSideEffects(valueExpr)) {
+                        parent.removeChild(child);
+                        changed = true;
+                        continue;
                     }
                 }
             }
@@ -72,6 +94,15 @@ public class DeadCodeVisitor extends AJmmVisitor<Void, Void> {
         if (METHOD_CALL.check(node) || FUNCTION_CALL.check(node)) return true;
         for (var child : node.getChildren()) {
             if (hasSideEffects(child)) return true;
+        }
+        return false;
+    }
+
+    private boolean isMethodParam(JmmNode node, String name) {
+        var method = node.getAncestor(METHOD_DECL).orElse(null);
+        if (method == null) return false;
+        for (var param : method.getChildren(PARAM)) {
+            if (name.equals(param.get("name"))) return true;
         }
         return false;
     }

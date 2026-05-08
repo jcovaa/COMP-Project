@@ -33,7 +33,7 @@ public class JmmOptimizationImpl implements JmmOptimization {
             var branchelimantion = new BranchEliminationVisitor();
             var propagation = new PropagationVisitor();
             var folding = new FoldingVisitor();
-            var deadCode = new DeadCodeVisitor();
+            var deadCode = new DeadCodeVisitor(semanticsResult.getSymbolTable());
 
             branchelimantion.visit(semanticsResult.getRootNode());
 
