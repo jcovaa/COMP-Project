@@ -70,9 +70,6 @@ public class JmmOptimizationImpl implements JmmOptimization {
                 registerAllocation.allocate(reg);
             }
 
-            //method.getVarTable(); // update registers
-
-
         }
         if (ollirResult.config().getOrDefault("debug", "false").equals("true")) {
             System.out.println("OLLIR CODE:");

@@ -90,15 +90,14 @@ public class PropagationVisitor extends AJmmVisitor<Void, Void>{
 
         visit(ifExpr.getChild(0));
 
-        invalidateModifiedVars(thenBlock);
-
-        if (node.getNumChildren() > 1) {
-            invalidateModifiedVars(node.getChild(1));
-        }
-
         visit(thenBlock);
         if (node.getNumChildren() > 1) {
             visit(node.getChild(1));
+        }
+
+        invalidateModifiedVars(thenBlock);
+        if (node.getNumChildren() > 1) {
+            invalidateModifiedVars(node.getChild(1));
         }
 
         return null;
