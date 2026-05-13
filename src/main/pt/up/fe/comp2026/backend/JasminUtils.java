@@ -80,6 +80,19 @@ public class JasminUtils {
         return prefix + "store " + value;
     }
 
+    public String getFullClassName(String className) {
+        if (fullClassnames.containsKey(className)) {
+            return fullClassnames.get(className);
+        }
+
+        try {
+            Class.forName("java.lang." + className);
+            return "java/lang/" + className;
+        } catch (ClassNotFoundException e) {
+            throw new RuntimeException("Unknown class '" + className + "'. Known classes are: " + fullClassnames.keySet());
+        }
+    }
+
 
 
 }
