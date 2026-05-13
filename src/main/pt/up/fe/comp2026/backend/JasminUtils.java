@@ -113,6 +113,12 @@ public class JasminUtils {
         }
     }
 
-
+    public String getClassName(Type type) {
+        if (type instanceof ClassType classType) {
+            var name = classType.getName();
+            return fullClassnames.getOrDefault(name, name.replace('.', '/'));
+        }
+        throw new RuntimeException("Cannot get class name for type: " + type);
+    }
 
 }

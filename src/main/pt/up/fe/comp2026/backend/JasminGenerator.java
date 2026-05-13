@@ -68,6 +68,7 @@ public class JasminGenerator {
         generators.put(Operand.class, this::generateOperand);
         generators.put(BinaryOpInstruction.class, this::generateBinaryOp);
         generators.put(ReturnInstruction.class, this::generateReturn);
+        generators.put(NewInstruction.class, this::generateNew);
     }
 
 
@@ -318,6 +319,12 @@ public class JasminGenerator {
 
         code.append(typePrefix).append("return").append(NL);
         return code.toString();
+    }
+
+    private String generateNew(NewInstruction newInst) {
+        var className = types.getClassName(newInst.getReturnType());
+        pushStack(1);
+        return "new " + className + NL;
     }
 
     private int calculateLocals(Method method) {
