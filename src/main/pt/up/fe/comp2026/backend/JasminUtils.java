@@ -70,6 +70,10 @@ public class JasminUtils {
             return "[" + getTypeDescriptor(arrayType.getElementType());
         }
 
+        if (type instanceof ClassType classType) {
+            return "L" + getClassName(classType) + ";";
+        }
+
         throw new RuntimeException("Not implemented for element type '" + type + "'");
     }
 
@@ -107,6 +111,12 @@ public class JasminUtils {
         }
     }
 
-
+    public String getClassName(Type type) {
+        if (type instanceof ClassType classType) {
+            var name = classType.getName();
+            return fullClassnames.getOrDefault(name, name.replace('.', '/'));
+        }
+        throw new RuntimeException("Cannot get class name for type: " + type);
+    }
 
 }
