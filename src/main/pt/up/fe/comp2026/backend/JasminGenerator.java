@@ -43,6 +43,9 @@ public class JasminGenerator {
     private OptUtils utils;
     private final FunctionClassMap<TreeNode, String> generators;
 
+    private int currentStackSize = 0;
+    private int maxStackSize = 0;
+
     public JasminGenerator(OllirResult ollirResult) {
         this.ollirResult = ollirResult;
 
@@ -139,6 +142,8 @@ public class JasminGenerator {
 
         // Initialize utils, to have fresh labels
         utils = new OptUtils(null);
+        currentStackSize = 0;
+        maxStackSize = 0;
 
         var code = new StringBuilder();
 
@@ -170,8 +175,8 @@ public class JasminGenerator {
         }
 
         // Add limits
-        code.append(TAB).append(".limit stack 99").append(NL);
-        code.append(TAB).append(".limit locals 99").append(NL);
+        code.append(TAB).append(".limit stack ").append(maxStackSize).append(NL);
+        code.append(TAB).append(".limit locals ").append(calculateLocals(method)).append(NL);
 
         code.append(TAB).append(bodyCode);
 
@@ -196,7 +201,7 @@ public class JasminGenerator {
             // generate code for loading what's on the right
             code.append(apply(assign.getRhs()));
 
-
+            popStack(1);
             // Assume Operand
             var operand = (Operand) lhs;
 
@@ -217,10 +222,12 @@ public class JasminGenerator {
     }
 
     private String generateLiteral(LiteralElement literal) {
+        pushStack(1);
         return "ldc " + literal.getLiteral() + NL;
     }
 
     private String generateOperand(Operand operand) {
+        pushStack(1);
         // get register
         var reg = currentMethod.getVarTable().get(operand.getName());
 
@@ -235,6 +242,7 @@ public class JasminGenerator {
         // load values on the left and on the right
         code.append(apply(binaryOp.getLeftOperand()));
         code.append(apply(binaryOp.getRightOperand()));
+        popStack(1);
 
 
         var typePrefix = types.getTypePrefix(binaryOp.getOperation().getTypeInfo());
@@ -259,11 +267,32 @@ public class JasminGenerator {
         var typePrefix = types.getTypePrefix(returnType);
 
         // Load operand into the stack, if present
-        returnInst.getOperand().ifPresent(op -> code.append(apply(op)));
+        if (returnInst.getOperand().isPresent()) {
+            code.append(apply(returnInst.getOperand().get()));
+            popStack(1);
+        }
 
         code.append(typePrefix).append("return").append(NL);
-
         return code.toString();
+    }
+
+    private int calculateLocals(Method method) {
+        int maxReg = method.isStaticMethod() ? -1 : 0;
+
+        for (var descriptor : method.getVarTable().values()) {
+            maxReg = Math.max(maxReg, descriptor.getVirtualReg());
+        }
+
+        return maxReg + 1;
+    }
+
+    private void pushStack(int slots) {
+        currentStackSize += slots;
+        maxStackSize = Math.max(maxStackSize, currentStackSize);
+    }
+
+    private void popStack(int slots) {
+        currentStackSize -= slots;
     }
 
 }
