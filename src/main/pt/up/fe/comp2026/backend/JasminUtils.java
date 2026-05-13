@@ -70,6 +70,12 @@ public class JasminUtils {
             return "[" + getTypeDescriptor(arrayType.getElementType());
         }
 
+        if (type instanceof ClassType classType) {
+            var className = classType.getName();
+            var fullName = fullClassnames.getOrDefault(className, className.replace('.', '/'));
+            return "L" + fullName + ";";
+        }
+
         throw new RuntimeException("Not implemented for element type '" + type + "'");
     }
 
