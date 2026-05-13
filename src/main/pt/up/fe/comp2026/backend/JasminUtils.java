@@ -42,8 +42,16 @@ public class JasminUtils {
 
 
     public String getTypePrefix(Type type) {
-        System.out.println("[TODO] JasminUtils.getTypePrefix(): Assumes it is always int, needs to be expanded");
-        return "i";
+
+        if (type instanceof BuiltinType builtinType) {
+            return switch (builtinType.getKind()) {
+                case INT32, BOOLEAN -> "i";
+                case VOID -> "";
+                default ->
+                        throw new RuntimeException("Not implemented for element type '" + builtinType.getKind() + "'");
+            };
+        }
+        return "a"; // For arrays and classes
     }
 
     public String getTypeDescriptor(Type type) {
@@ -51,6 +59,8 @@ public class JasminUtils {
         if (type instanceof BuiltinType builtinType) {
             return switch (builtinType.getKind()) {
                 case INT32 -> "I";
+                case VOID -> "V";
+                case BOOLEAN -> "Z";
                 default ->
                         throw new RuntimeException("Not implemented for element type '" + builtinType.getKind() + "'");
             };
@@ -78,6 +88,19 @@ public class JasminUtils {
         var value = reg.getVirtualReg();
 
         return prefix + "store " + value;
+    }
+
+    public String getFullClassName(String className) {
+        if (fullClassnames.containsKey(className)) {
+            return fullClassnames.get(className);
+        }
+
+        try {
+            Class.forName("java.lang." + className);
+            return "java/lang/" + className;
+        } catch (ClassNotFoundException e) {
+            throw new RuntimeException("Unknown class '" + className + "'. Known classes are: " + fullClassnames.keySet());
+        }
     }
 
 

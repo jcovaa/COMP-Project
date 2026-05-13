@@ -102,8 +102,10 @@ public class JasminGenerator {
         var nameWithPackage = ollirResult.getOllirClass().getClassFullyQualifiedName().replace('.', '/');
         code.append(".class ").append("public ").append(nameWithPackage).append(NL).append(NL);
 
-        // TODO: When you support 'extends', this must be updated
-        var fullSuperClass =  "java/lang/Object";
+        var superClass = ollirResult.getOllirClass().getSuperClass();
+        var fullSuperClass = !superClass.equals("Object")
+                ? types.getFullClassName(superClass)
+                : "java/lang/Object";
 
         code.append(".super ").append(fullSuperClass).append(NL);
 
@@ -183,7 +185,6 @@ public class JasminGenerator {
 
         // TODO: Modifier is hard-coded
         var modifier = types.getModifier(AccessModifier.PUBLIC);
-
 
         var staticMod = method.isStaticMethod() ? "static " : "";
 
