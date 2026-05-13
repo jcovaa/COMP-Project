@@ -35,6 +35,7 @@ public class JasminGenerator {
 
     private String code;
 
+    private Field currentField;
     private Method currentMethod;
 
     boolean isInsideAssignment;
@@ -56,6 +57,7 @@ public class JasminGenerator {
         utils = null;
         this.generators = new FunctionClassMap<>();
         generators.put(ClassUnit.class, this::generateClassUnit);
+        generators.put(Field.class, this::generateField);
         generators.put(Method.class, this::generateMethod);
         generators.put(AssignInstruction.class, this::generateAssign);
         generators.put(SingleOpInstruction.class, this::generateSingleOp);
@@ -105,6 +107,14 @@ public class JasminGenerator {
 
         code.append(".super ").append(fullSuperClass).append(NL);
 
+        code.append(NL);
+
+        for(var field : ollirResult.getOllirClass().getFields()){
+
+            code.append(apply(field));
+
+        }
+        code.append(NL);
         // generate a single constructor method
         var defaultConstructor = """
                 ;default constructor
@@ -128,6 +138,35 @@ public class JasminGenerator {
 
             code.append(apply(method));
         }
+
+        return code.toString();
+    }
+
+    private String generateField(Field field) {
+        //System.out.println("STARTING METHOD " + method.getMethodName());
+        // set method
+        currentField = field;
+
+        // Initialize utils, to have fresh labels
+        utils = new OptUtils(null);
+
+        var code = new StringBuilder();
+
+        // TODO: Modifier is hard-coded
+        var modifier = types.getModifier(AccessModifier.PUBLIC);
+
+        var staticMod = field.isStaticField() ? "static " : "";
+
+        var fieldName = field.getFieldName();
+
+        var type = types.getTypeDescriptor(field.getFieldType());
+
+        code.append(".field ").append(modifier)
+                .append(staticMod)
+                .append("'").append(fieldName).append("' ")
+                .append(type)
+                .append(NL);
+
 
         return code.toString();
     }
