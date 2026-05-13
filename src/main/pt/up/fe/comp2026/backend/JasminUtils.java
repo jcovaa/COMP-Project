@@ -66,6 +66,10 @@ public class JasminUtils {
             };
         }
 
+        if( type instanceof ArrayType arrayType){
+            return "[" + getTypeDescriptor(arrayType.getElementType());
+        }
+
         throw new RuntimeException("Not implemented for element type '" + type + "'");
     }
 

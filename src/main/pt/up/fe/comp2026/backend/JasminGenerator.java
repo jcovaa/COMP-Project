@@ -154,8 +154,11 @@ public class JasminGenerator {
 
         var code = new StringBuilder();
 
-        // TODO: Modifier is hard-coded
-        var modifier = types.getModifier(AccessModifier.PUBLIC);
+        var accessModifier = field.getFieldAccessModifier();
+        var modifier = "";
+        if(accessModifier != AccessModifier.DEFAULT){
+            modifier = types.getModifier(field.getFieldAccessModifier());
+        }
 
         var staticMod = field.isStaticField() ? "static " : "";
 
