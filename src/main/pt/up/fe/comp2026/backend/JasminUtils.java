@@ -66,6 +66,10 @@ public class JasminUtils {
             };
         }
 
+        if( type instanceof ArrayType arrayType){
+            return "[" + getTypeDescriptor(arrayType.getElementType());
+        }
+
         throw new RuntimeException("Not implemented for element type '" + type + "'");
     }
 
@@ -88,6 +92,19 @@ public class JasminUtils {
         var value = reg.getVirtualReg();
 
         return prefix + "store " + value;
+    }
+
+    public String getFullClassName(String className) {
+        if (fullClassnames.containsKey(className)) {
+            return fullClassnames.get(className);
+        }
+
+        try {
+            Class.forName("java.lang." + className);
+            return "java/lang/" + className;
+        } catch (ClassNotFoundException e) {
+            throw new RuntimeException("Unknown class '" + className + "'. Known classes are: " + fullClassnames.keySet());
+        }
     }
 
 
