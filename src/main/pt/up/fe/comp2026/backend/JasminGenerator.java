@@ -145,7 +145,6 @@ public class JasminGenerator {
         // TODO: Modifier is hard-coded
         var modifier = types.getModifier(AccessModifier.PUBLIC);
 
-
         var staticMod = method.isStaticMethod() ? "static " : "";
 
         var methodName = method.getMethodName();
