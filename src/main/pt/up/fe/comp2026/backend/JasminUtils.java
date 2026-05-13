@@ -71,9 +71,7 @@ public class JasminUtils {
         }
 
         if (type instanceof ClassType classType) {
-            var className = classType.getName();
-            var fullName = fullClassnames.getOrDefault(className, className.replace('.', '/'));
-            return "L" + fullName + ";";
+            return "L" + getClassName(classType) + ";";
         }
 
         throw new RuntimeException("Not implemented for element type '" + type + "'");
