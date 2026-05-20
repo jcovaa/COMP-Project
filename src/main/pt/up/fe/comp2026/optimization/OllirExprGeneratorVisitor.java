@@ -5,11 +5,9 @@ import pt.up.fe.comp.jmm.analysis.table.SymbolTable;
 import pt.up.fe.comp.jmm.analysis.table.type.JmmType;
 import pt.up.fe.comp.jmm.analysis.table.type.impls.JmmArrayType;
 import pt.up.fe.comp.jmm.analysis.table.type.impls.JmmClassType;
-import pt.up.fe.comp.jmm.analysis.table.type.impls.JmmPrimitiveType;
 import pt.up.fe.comp.jmm.ast.AJmmVisitor;
 import pt.up.fe.comp.jmm.ast.JmmNode;
 import pt.up.fe.comp2026.ast.TypeUtils;
-import pt.up.fe.comp.jmm.analysis.table.Symbol;
 
 import static pt.up.fe.comp2026.jmm.ast.JmmKind.*;
 
@@ -77,9 +75,17 @@ public class OllirExprGeneratorVisitor extends AJmmVisitor<Void, OllirExprResult
         var argumentsNode = node.getChildren(ARGS).stream().findFirst().orElse(null);
         if (argumentsNode != null) {
             for (var arg : argumentsNode.getChildren()) {
-                var argRes = visit(arg);
-                computation.append(argRes.getComputation());
-                argumentsCode.append(", ").append(argRes.getCode());
+                var argumentsResult = visit(arg);
+                computation.append(argumentsResult.getComputation());
+
+                JmmType argType = types.getExprType(arg);
+                String argOllirType = ollirTypes.toOllirType(argType);
+                String argTmp = ollirTypes.nextTemp() + argOllirType;
+                computation.append(argTmp).append(SPACE)
+                        .append(ASSIGN).append(argOllirType).append(SPACE)
+                        .append(argumentsResult.getCode()).append(END_STMT);
+
+                argumentsCode.append(", ").append(argTmp);
             }
         }
 
@@ -240,10 +246,12 @@ public class OllirExprGeneratorVisitor extends AJmmVisitor<Void, OllirExprResult
 
         String invokeType;
         String base;
+        JmmType receiverType = null;
 
         if (FUNCTION_CALL.check(node)) {
             invokeType = "invokevirtual";
             base = "this." + ollirTypes.sanitizeId(table.getClassName());
+            receiverType = types.getExprType(node.getChild(0));
         }
         else {
             JmmNode receiverNode = node.getChild(0);
@@ -259,7 +267,7 @@ public class OllirExprGeneratorVisitor extends AJmmVisitor<Void, OllirExprResult
                 invokeType = "invokevirtual";
                 base = receiver.getCode();
 
-                JmmType receiverType = types.getExprType(receiverNode);
+                receiverType = types.getExprType(receiverNode);
                 if (receiverType instanceof JmmArrayType && "length".equals(node.get("name"))) {
                     String retType = getCallResultType(node);
                     String callCode = "arraylength(" + base + ")" + retType;
@@ -278,7 +286,15 @@ public class OllirExprGeneratorVisitor extends AJmmVisitor<Void, OllirExprResult
             for (var arg : argumentsNode.getChildren()) {
                 var argumentsResult = visit(arg);
                 computation.append(argumentsResult.getComputation());
-                argumentsCode.append(", ").append(argumentsResult.getCode());
+
+                JmmType argType = getCallArgType(arg, receiverType);
+                String argOllirType = ollirTypes.toOllirType(argType);
+                String argTmp = ollirTypes.nextTemp() + argOllirType;
+                computation.append(argTmp).append(SPACE)
+                        .append(ASSIGN).append(argOllirType).append(SPACE)
+                        .append(argumentsResult.getCode()).append(END_STMT);
+
+                argumentsCode.append(", ").append(argTmp);
             }
         }
 
@@ -572,6 +588,24 @@ public class OllirExprGeneratorVisitor extends AJmmVisitor<Void, OllirExprResult
         }
 
         return new OllirExprResult(tmp, computation.toString());
+    }
+
+    private JmmType getCallArgType(JmmNode arg, JmmType receiverType) {
+        JmmType argType = types.getExprType(arg);
+        if (!OBJECT.check(arg) || !(receiverType instanceof JmmClassType receiverClass)) {
+            return argType;
+        }
+
+        String superName = table.getSuper();
+        boolean superIsObject = superName == null || superName.isEmpty()
+                || "Object".equals(superName) || "java.lang.Object".equals(superName);
+        if (superIsObject) {
+            return JmmClassType.ofInstance("Object", true);
+        }
+
+        String receiverName = receiverClass.name();
+        boolean receiverIsSuper = receiverName.equals(superName) || receiverName.endsWith("." + superName);
+        return receiverIsSuper ? receiverType : argType;
     }
 
 }
