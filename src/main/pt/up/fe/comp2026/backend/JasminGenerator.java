@@ -3,20 +3,17 @@ package pt.up.fe.comp2026.backend;
 import org.specs.comp.ollir.*;
 import org.specs.comp.ollir.inst.*;
 import org.specs.comp.ollir.tree.TreeNode;
-import org.specs.comp.ollir.type.ArrayType;
 import org.specs.comp.ollir.type.BuiltinKind;
 import org.specs.comp.ollir.type.BuiltinType;
 import pt.up.fe.comp.jmm.ollir.OllirResult;
 import pt.up.fe.comp.jmm.report.Report;
 import pt.up.fe.comp2026.optimization.OptUtils;
-import pt.up.fe.specs.util.SpecsCheck;
 import pt.up.fe.specs.util.classmap.FunctionClassMap;
 import pt.up.fe.specs.util.exceptions.NotImplementedException;
 import pt.up.fe.specs.util.utilities.StringLines;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
 import java.util.stream.Collectors;
 
 /**
@@ -69,6 +66,9 @@ public class JasminGenerator {
         generators.put(BinaryOpInstruction.class, this::generateBinaryOp);
         generators.put(ReturnInstruction.class, this::generateReturn);
         generators.put(NewInstruction.class, this::generateNew);
+        generators.put(InvokeStaticInstruction.class, this::generateCalls);
+        generators.put(InvokeVirtualInstruction.class, this::generateCalls);
+        generators.put(InvokeSpecialInstruction.class, this::generateCalls);
     }
 
 
@@ -325,6 +325,63 @@ public class JasminGenerator {
         var className = types.getClassName(newInst.getReturnType());
         pushStack(1);
         return "new " + className + NL;
+    }
+
+    private String generateCalls(CallInstruction callInst) {
+        var code = new StringBuilder();
+        String invocationType;
+        boolean isStatic;
+
+        if (callInst instanceof InvokeStaticInstruction) {
+            invocationType = "invokestatic";
+            isStatic = true;
+        } else if (callInst instanceof InvokeVirtualInstruction) {
+            invocationType = "invokevirtual";
+            isStatic = false;
+        } else if (callInst instanceof InvokeSpecialInstruction) {
+            invocationType = "invokespecial";
+            isStatic = false;
+        } else {
+            throw new NotImplementedException(callInst.getClass().getName());
+        }
+
+        if (!isStatic) {
+            code.append(apply(callInst.getCaller()));
+        }
+
+        for (var arg : callInst.getArguments()) {
+            code.append(apply(arg));
+        }
+
+        var className = types.getClassName(callInst.getCaller().getType());
+        var methodName = ((LiteralElement) callInst.getMethodName())
+                .getLiteral().replace("\"", "");
+        var params = callInst.getArguments().stream()
+                .map(arg -> types.getTypeDescriptor(arg.getType()))
+                .collect(Collectors.joining());
+        var retType = types.getTypeDescriptor(callInst.getReturnType());
+
+        code.append(invocationType).append(" ")
+                .append(className).append("/")
+                .append(methodName)
+                .append("(").append(params).append(")").append(retType)
+                .append(NL);
+
+        int toPop = callInst.getArguments().size() + (isStatic ? 0 : 1);
+        popStack(toPop);
+
+        var isVoid = callInst.getReturnType() instanceof BuiltinType bt
+                && bt.getKind() == BuiltinKind.VOID;
+
+        if (!isVoid) {
+            pushStack(1);
+            if (!isInsideAssignment) {
+                code.append("pop").append(NL);
+                popStack(1);
+            }
+        }
+
+        return code.toString();
     }
 
     private int calculateLocals(Method method) {
