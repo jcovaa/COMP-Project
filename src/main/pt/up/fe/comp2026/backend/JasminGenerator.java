@@ -69,6 +69,7 @@ public class JasminGenerator {
         generators.put(BinaryOpInstruction.class, this::generateBinaryOp);
         generators.put(ReturnInstruction.class, this::generateReturn);
         generators.put(NewInstruction.class, this::generateNew);
+        generators.put(ArrayLengthInstruction.class, this::generateArrayLength);
     }
 
 
@@ -322,9 +323,24 @@ public class JasminGenerator {
     }
 
     private String generateNew(NewInstruction newInst) {
-        var className = types.getClassName(newInst.getReturnType());
-        pushStack(1);
-        return "new " + className + NL;
+        var type = newInst.getReturnType();
+        if(type instanceof ArrayType arrayType) {
+            var arrayName = types.getArrayType(arrayType);
+            pushStack(1);
+            return "newarray " + arrayName + NL;
+        } else {
+            var className = types.getClassName(newInst.getReturnType());
+            pushStack(1);
+            return "new " + className + NL;
+        }
+    }
+
+    private String generateArrayLength(ArrayLengthInstruction inst) {
+        var code = new StringBuilder();
+
+        code.append("arraylength").append(NL);
+
+        return code.toString();
     }
 
     private int calculateLocals(Method method) {

@@ -119,4 +119,22 @@ public class JasminUtils {
         throw new RuntimeException("Cannot get class name for type: " + type);
     }
 
+    public String getArrayType(Type type) {
+        if (!(type instanceof ArrayType arrayType)) {
+            throw new RuntimeException("Expected ArrayType, got: " + type);
+        }
+
+        var elemType = arrayType.getElementType();
+
+        if(elemType instanceof BuiltinType bt){
+            return switch (bt.getKind()) {
+                case INT32   -> "int";
+                case BOOLEAN -> "boolean";
+                default -> throw new RuntimeException(
+                        "newarray not implemented for element kind: " + bt.getKind());
+            };
+        }
+        throw new RuntimeException("newarray not implemented for element type: " + elemType);
+    }
+
 }
