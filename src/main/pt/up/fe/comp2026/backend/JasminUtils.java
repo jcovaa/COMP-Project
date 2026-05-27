@@ -30,10 +30,13 @@ public class JasminUtils {
         // And classes cannot be named String, since it is an OLLIR reserved keyword
         //imports.put("String", "java/lang/String");
 
+        fullClassnames.put(
+                ollirResult.getOllirClass().getClassName(),
+                ollirResult.getOllirClass().getClassFullyQualifiedName().replace('.', '/')
+        );
+
         for (var fullImport : ollirResult.getOllirClass().getImports()) {
             var splitted = fullImport.split("\\.");
-
-            // Last element will be the key
             var key = splitted[splitted.length - 1];
             fullClassnames.put(key, fullImport.replace('.', '/'));
         }

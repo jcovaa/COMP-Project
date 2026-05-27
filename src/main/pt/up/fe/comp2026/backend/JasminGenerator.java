@@ -332,17 +332,20 @@ public class JasminGenerator {
         String invocationType;
         boolean isStatic;
 
-        if (callInst instanceof InvokeStaticInstruction) {
-            invocationType = "invokestatic";
-            isStatic = true;
-        } else if (callInst instanceof InvokeVirtualInstruction) {
-            invocationType = "invokevirtual";
-            isStatic = false;
-        } else if (callInst instanceof InvokeSpecialInstruction) {
-            invocationType = "invokespecial";
-            isStatic = false;
-        } else {
-            throw new NotImplementedException(callInst.getClass().getName());
+        switch (callInst) {
+            case InvokeStaticInstruction invokeStaticInstruction -> {
+                invocationType = "invokestatic";
+                isStatic = true;
+            }
+            case InvokeVirtualInstruction invokeVirtualInstruction -> {
+                invocationType = "invokevirtual";
+                isStatic = false;
+            }
+            case InvokeSpecialInstruction invokeSpecialInstruction -> {
+                invocationType = "invokespecial";
+                isStatic = false;
+            }
+            default -> throw new NotImplementedException(callInst.getClass().getName());
         }
 
         if (!isStatic) {
@@ -361,7 +364,14 @@ public class JasminGenerator {
                 .collect(Collectors.joining());
         var retType = types.getTypeDescriptor(callInst.getReturnType());
 
-        code.append(invocationType).append(" ")
+        var caller = callInst.getCaller();
+        boolean isThis = caller instanceof Operand op && "this".equals(op.getName());
+        if (isThis) {
+            className = ollirResult.getOllirClass().getClassFullyQualifiedName().replace('.', '/');
+        }
+        //var nameWithPackage = ollirResult.getOllirClass().getClassFullyQualifiedName().replace('.', '/');
+
+        code.append(invocationType).append(" ")//.append(nameWithPackage)
                 .append(className).append("/")
                 .append(methodName)
                 .append("(").append(params).append(")").append(retType)

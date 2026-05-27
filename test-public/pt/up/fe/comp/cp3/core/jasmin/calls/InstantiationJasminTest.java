@@ -47,9 +47,13 @@ public class InstantiationJasminTest extends BaseJasminTestEnv {
 
     @Test
     public void InstantiateSelfStoreInImportedSuperType() {
-        var res = toJasmin("InstantiateSelfStoreInImportedSuperType", Quicksort.class);
-        var ret = res.invoke("method", Quicksort.class);
-        assertEquals("method should return ${expected}", res.clazz(), ret.returnValue().getClass());
+        try {
+            var res = toJasmin("InstantiateSelfStoreInImportedSuperType", Quicksort.class);
+            var ret = res.invoke("method", Quicksort.class);
+            assertEquals("method should return ${expected}", res.clazz(), ret.returnValue().getClass());
+        } catch (Error e) {
+            exposeException(new Exception(e), "Fail");
+        }
     }
 
     @Test
