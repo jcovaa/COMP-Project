@@ -58,9 +58,13 @@ public class InstantiationJasminTest extends BaseJasminTestEnv {
 
     @Test
     public void InstantiateJavaLangClass() {
-        var res = toJasmin("InstantiateJavaLangClass");
-        var ret = res.invoke("method", String.class);
-        assertEquals("method should return ${expected}", String.class, ret.returnValue().getClass());
+        try {
+            var res = toJasmin("InstantiateJavaLangClass");
+            var ret = res.invoke("method", String.class);
+            assertEquals("method should return ${expected}", String.class, ret.returnValue().getClass());
+        } catch (Error e) {
+            exposeException(new Exception(e), "Fail");
+        }
     }
 
 
