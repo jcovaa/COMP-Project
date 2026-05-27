@@ -304,7 +304,7 @@ public class JasminGenerator {
 
         var opType = binaryOp.getOperation().getOpType();
 
-        if(opType == OperationType.ADD || opType == OperationType.MUL) {
+        if(opType == OperationType.ADD || opType == OperationType.MUL || opType == OperationType.DIV || opType == OperationType.SUB) {
 
             var typePrefix = types.getTypePrefix(binaryOp.getOperation().getTypeInfo());
 
@@ -312,6 +312,8 @@ public class JasminGenerator {
             var op = switch (binaryOp.getOperation().getOpType()) {
                 case ADD -> "add";
                 case MUL -> "mul";
+                case DIV -> "div";
+                case SUB -> "sub";
                 default -> throw new NotImplementedException(binaryOp.getOperation().getOpType());
             };
 
@@ -330,6 +332,19 @@ public class JasminGenerator {
             code.append("iconst_1").append(NL);
 
             code.append(endLabel).append(":").append(NL);
+        } else if (opType == OperationType.EQ) {
+            int uniqueId = comparisonLabelCounter++;
+            String trueLabel = "eq_true_" + uniqueId;
+            String endLabel = "eq_end_" + uniqueId;
+
+            code.append("if_icmpeq ").append(trueLabel).append(NL);
+            code.append("iconst_0").append(NL);
+            code.append("goto ").append(endLabel).append(NL);
+
+            code.append(trueLabel).append(":").append(NL);
+            code.append("iconst_1").append(NL);
+            code.append(endLabel).append(":").append(NL);
+            
         } else {
             throw new NotImplementedException("Binary operation of type '" + opType + "' not implemented yet.");
         }
@@ -372,6 +387,22 @@ public class JasminGenerator {
 
             code.append("ifne ").append(condBranch.getLabel()).append(NL);
 
+        } else if (condition instanceof UnaryOpInstruction unaryOp ) {
+            var opType = unaryOp.getOperation().getOpType();
+
+            if (opType != OperationType.LOGICAL_NOT || "LOGICAL_NOT".equals(opType.name())) {
+                Element operand = unaryOp.getOperand();
+                code.append(apply(operand));
+                popStack(1);
+
+                code.append("ifeq ").append(condBranch.getLabel()).append(NL);
+
+            } else {
+                throw new NotImplementedException("Unary operation '"
+                        + unaryOp.getOperation().getOpType() + "' is not implemented yet.");
+            }
+
+            
         } else if (condition instanceof BinaryOpInstruction binaryOp) {
             throw new NotImplementedException("Binary condition operation processing not implemented yet.");
 
