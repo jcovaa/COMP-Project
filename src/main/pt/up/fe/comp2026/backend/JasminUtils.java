@@ -24,8 +24,16 @@ public class JasminUtils {
         // Build imports table
         fullClassnames = new HashMap<>();
 
+        String packagePath = ollirResult.getOllirClass().getPackage();
+        String className = ollirResult.getOllirClass().getClassName();
+
+        String fullClassPath = (packagePath == null || packagePath.isEmpty())
+                ? className
+                : packagePath.replace('.', '/') + "/" + className;
+
         // Predefined classnames
-        fullClassnames.put("this", ollirResult.getOllirClass().getClassName());
+        fullClassnames.put("this", fullClassPath);
+        fullClassnames.put(className, fullClassPath);
         // This will be get caught as STRING OLLIR element type.
         // And classes cannot be named String, since it is an OLLIR reserved keyword
         //imports.put("String", "java/lang/String");
