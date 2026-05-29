@@ -70,6 +70,8 @@ public class JasminGenerator {
         generators.put(ReturnInstruction.class, this::generateReturn);
         generators.put(NewInstruction.class, this::generateNew);
         generators.put(ArrayLengthInstruction.class, this::generateArrayLength);
+        generators.put(ArrayOperand.class, this::generateArrayAccess);
+
     }
 
 
@@ -244,23 +246,55 @@ public class JasminGenerator {
             // store value in the stack in destination
             var lhs = assign.getDest();
 
-            // generate code for loading what's on the right
-            code.append(apply(assign.getRhs()));
+            if(lhs instanceof  ArrayOperand arrayOp){
 
-            popStack(1);
-            // Assume Operand
-            var operand = (Operand) lhs;
+                var reg = currentMethod.getVarTable().get(arrayOp.getName());
+                code.append("aload ").append(reg.getVirtualReg()).append(NL);
+                pushStack(1);
+
+                code.append(apply(arrayOp.getIndexOperands().getFirst()));
+                code.append(apply(assign.getRhs()));
 
 
-            // get register
-            var reg = currentMethod.getVarTable().get(operand.getName());
+                code.append(types.getTypePrefix(arrayOp.getType())).append("astore").append(NL);
+                popStack(3);
 
-            code.append(types.getStore(reg)).append(NL);
+            } else {
 
+
+                // generate code for loading what's on the right
+                code.append(apply(assign.getRhs()));
+
+                popStack(1);
+                // Assume Operand
+                var operand = (Operand) lhs;
+
+
+                // get register
+                var reg = currentMethod.getVarTable().get(operand.getName());
+
+                code.append(types.getStore(reg)).append(NL);
+            }
             return code.toString();
         } finally {
             isInsideAssignment = false;
         }
+    }
+
+    private String generateArrayAccess(ArrayOperand arrayOp) {
+
+        var code = new StringBuilder();
+
+        // store value in the stack in destination
+        var reg = currentMethod.getVarTable().get(arrayOp.getName());
+        code.append("aload ").append(reg.getVirtualReg()).append(NL);
+        pushStack(1);
+
+        code.append(apply(arrayOp.getIndexOperands().getFirst()));
+        code.append(types.getTypePrefix(arrayOp.getType())).append("aload ").append(NL);
+        popStack(1);
+
+        return code.toString();
     }
 
     private String generateSingleOp(SingleOpInstruction singleOp) {
@@ -325,9 +359,14 @@ public class JasminGenerator {
     private String generateNew(NewInstruction newInst) {
         var type = newInst.getReturnType();
         if(type instanceof ArrayType arrayType) {
+            var code = new StringBuilder();
+            for(var arg : newInst.getArguments()){
+                code.append(apply(arg));
+            }
+
             var arrayName = types.getArrayType(arrayType);
-            pushStack(1);
-            return "newarray " + arrayName + NL;
+            code.append("newarray ").append(arrayName).append(NL);
+            return code.toString();
         } else {
             var className = types.getClassName(newInst.getReturnType());
             pushStack(1);
@@ -338,6 +377,7 @@ public class JasminGenerator {
     private String generateArrayLength(ArrayLengthInstruction inst) {
         var code = new StringBuilder();
 
+        code.append(apply(inst.getCaller()));
         code.append("arraylength").append(NL);
 
         return code.toString();
