@@ -38,10 +38,13 @@ public class JasminUtils {
         // And classes cannot be named String, since it is an OLLIR reserved keyword
         //imports.put("String", "java/lang/String");
 
+        fullClassnames.put(
+                ollirResult.getOllirClass().getClassName(),
+                ollirResult.getOllirClass().getClassFullyQualifiedName().replace('.', '/')
+        );
+
         for (var fullImport : ollirResult.getOllirClass().getImports()) {
             var splitted = fullImport.split("\\.");
-
-            // Last element will be the key
             var key = splitted[splitted.length - 1];
             fullClassnames.put(key, fullImport.replace('.', '/'));
         }
@@ -122,7 +125,7 @@ public class JasminUtils {
     public String getClassName(Type type) {
         if (type instanceof ClassType classType) {
             var name = classType.getName();
-            return fullClassnames.getOrDefault(name, name.replace('.', '/'));
+            return getFullClassName(name);
         }
         throw new RuntimeException("Cannot get class name for type: " + type);
     }

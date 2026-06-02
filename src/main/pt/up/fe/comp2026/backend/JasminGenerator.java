@@ -72,11 +72,14 @@ public class JasminGenerator {
         generators.put(NewInstruction.class, this::generateNew);
         generators.put(ArrayLengthInstruction.class, this::generateArrayLength);
         generators.put(ArrayOperand.class, this::generateArrayAccess);
+        generators.put(InvokeStaticInstruction.class, this::generateCalls);
+        generators.put(InvokeVirtualInstruction.class, this::generateCalls);
+        generators.put(InvokeSpecialInstruction.class, this::generateCalls);
+        generators.put(PutFieldInstruction.class, this::generatePutField);
+        generators.put(GetFieldInstruction.class, this::generateGetField);
         generators.put(CondBranchInstruction.class, this::generateCondBranch);
         generators.put(GotoInstruction.class, this::generateGoto);
         generators.put(UnaryOpInstruction.class, this::generateUnaryOp);
-        generators.put(InvokeVirtualInstruction.class, this::generateInvokeVirtual);
-
     }
 
 
@@ -168,8 +171,10 @@ public class JasminGenerator {
 
         var accessModifier = field.getFieldAccessModifier();
         var modifier = "";
-        if(accessModifier != AccessModifier.DEFAULT){
+        if (accessModifier != AccessModifier.DEFAULT) {
             modifier = types.getModifier(field.getFieldAccessModifier());
+        } else {
+            modifier = types.getModifier(AccessModifier.PUBLIC);
         }
 
         var staticMod = field.isStaticField() ? "static " : "";
@@ -321,9 +326,23 @@ public class JasminGenerator {
     }
 
     private String generateOperand(Operand operand) {
+        switch (operand.getName()) {
+            case "true" -> {
+                pushStack(1);
+                return "iconst_1" + NL;
+            }
+            case "false" -> {
+                pushStack(1);
+                return "iconst_0" + NL;
+            }
+        }
+
         pushStack(1);
-        // get register
         var reg = currentMethod.getVarTable().get(operand.getName());
+
+        if (reg == null) {
+            throw new RuntimeException("Unknown operand: " + operand.getName());
+        }
 
         return types.getLoad(reg) + NL;
     }
@@ -454,6 +473,120 @@ public class JasminGenerator {
         return code.toString();
     }
 
+    private String generateCalls(CallInstruction callInst) {
+        var code = new StringBuilder();
+        String invocationType;
+        boolean isStatic;
+
+        switch (callInst) {
+            case InvokeStaticInstruction invokeStaticInstruction -> {
+                invocationType = "invokestatic";
+                isStatic = true;
+            }
+            case InvokeVirtualInstruction invokeVirtualInstruction -> {
+                invocationType = "invokevirtual";
+                isStatic = false;
+            }
+            case InvokeSpecialInstruction invokeSpecialInstruction -> {
+                invocationType = "invokespecial";
+                isStatic = false;
+            }
+            default -> throw new NotImplementedException(callInst.getClass().getName());
+        }
+
+        if (!isStatic) {
+            code.append(apply(callInst.getCaller()));
+        }
+
+        for (var arg : callInst.getArguments()) {
+            code.append(apply(arg));
+        }
+
+        var className = types.getClassName(callInst.getCaller().getType());
+        var methodName = ((LiteralElement) callInst.getMethodName())
+                .getLiteral().replace("\"", "");
+        var params = callInst.getArguments().stream()
+                .map(arg -> types.getTypeDescriptor(arg.getType()))
+                .collect(Collectors.joining());
+        var retType = types.getTypeDescriptor(callInst.getReturnType());
+
+        var caller = callInst.getCaller();
+        boolean isThis = caller instanceof Operand op && "this".equals(op.getName());
+        if (isThis) {
+            className = ollirResult.getOllirClass().getClassFullyQualifiedName().replace('.', '/');
+        }
+        //var nameWithPackage = ollirResult.getOllirClass().getClassFullyQualifiedName().replace('.', '/');
+
+        code.append(invocationType).append(" ")//.append(nameWithPackage)
+                .append(className).append("/")
+                .append(methodName)
+                .append("(").append(params).append(")").append(retType)
+                .append(NL);
+
+        int toPop = callInst.getArguments().size() + (isStatic ? 0 : 1);
+        popStack(toPop);
+
+        var isVoid = callInst.getReturnType() instanceof BuiltinType bt
+                && bt.getKind() == BuiltinKind.VOID;
+
+        if (!isVoid) {
+            pushStack(1);
+            if (!isInsideAssignment) {
+                code.append("pop").append(NL);
+                popStack(1);
+            }
+        }
+
+        return code.toString();
+    }
+
+    private String generatePutField(PutFieldInstruction putFieldInstruction) {
+        var code = new StringBuilder();
+
+        var target = putFieldInstruction.getObject();
+        var field = putFieldInstruction.getField();
+        var value = putFieldInstruction.getValue();
+
+        code.append(apply(target));
+        code.append(apply(value));
+
+        var className = types.getClassName(target.getType());
+        var fieldName = field.getName();
+        var fieldType = types.getTypeDescriptor(field.getType());
+
+        code.append("putfield ")
+                .append(className).append("/")
+                .append(fieldName).append(" ")
+                .append(fieldType)
+                .append(NL);
+
+        popStack(2);
+        return code.toString();
+    }
+
+    private String generateGetField(GetFieldInstruction getFieldInstruction) {
+        var code = new StringBuilder();
+
+        var target = getFieldInstruction.getObject();
+        var field = getFieldInstruction.getField();
+
+        code.append(apply(target));
+
+        var className = types.getClassName(target.getType());
+        var fieldName = field.getName();
+        var fieldType = types.getTypeDescriptor(field.getType());
+
+        code.append("getfield ")
+                .append(className).append("/")
+                .append(fieldName).append(" ")
+                .append(fieldType)
+                .append(NL);
+
+        popStack(1);
+        pushStack(1);
+        return code.toString();
+    }
+
     private String generateCondBranch(CondBranchInstruction condBranch) {
         var code = new StringBuilder();
         var condition = condBranch.getCondition();
@@ -480,7 +613,7 @@ public class JasminGenerator {
                         + unaryOp.getOperation().getOpType() + "' is not implemented yet.");
             }
 
-            
+
         } else if (condition instanceof BinaryOpInstruction binaryOp) {
             throw new NotImplementedException("Binary condition operation processing not implemented yet.");
 
@@ -513,46 +646,6 @@ public class JasminGenerator {
         } else {
             throw new NotImplementedException("Unary operation '"
                     + unaryOp.getOperation().getOpType() + "' is not implemented yet.");
-        }
-
-        return code.toString();
-    }
-
-    private String generateInvokeVirtual(InvokeVirtualInstruction instruction) {
-        var code = new StringBuilder();
-
-        var caller = instruction.getCaller();
-        code.append(apply(caller));
-
-        var args = instruction.getArguments();
-        for (var arg : args) {
-            code.append(apply(arg));
-        }
-
-        var className = types.getClassName(caller.getType());
-
-        var methodName = ((LiteralElement) instruction.getMethodName())
-                .getLiteral()
-                .replace("\"", "");
-
-        var paramsDescriptor = args.stream()
-                .map(arg -> types.getTypeDescriptor(arg.getType()))
-                .collect(Collectors.joining());
-
-        var returnDescriptor = types.getTypeDescriptor(instruction.getReturnType());
-
-        code.append("invokevirtual ")
-                .append(className).append("/").append(methodName)
-                .append("(").append(paramsDescriptor).append(")")
-                .append(returnDescriptor)
-                .append(NL);
-
-        popStack(1 + args.size());
-
-        boolean isVoid = instruction.getReturnType() instanceof BuiltinType bt
-                && bt.getKind() == BuiltinKind.VOID;
-        if (!isVoid) {
-            pushStack(1);
         }
 
         return code.toString();
