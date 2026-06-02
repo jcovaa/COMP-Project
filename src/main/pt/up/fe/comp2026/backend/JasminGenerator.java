@@ -75,6 +75,7 @@ public class JasminGenerator {
         generators.put(CondBranchInstruction.class, this::generateCondBranch);
         generators.put(GotoInstruction.class, this::generateGoto);
         generators.put(UnaryOpInstruction.class, this::generateUnaryOp);
+        generators.put(InvokeVirtualInstruction.class, this::generateInvokeVirtual);
 
     }
 
@@ -379,7 +380,21 @@ public class JasminGenerator {
             code.append(trueLabel).append(":").append(NL);
             code.append("iconst_1").append(NL);
             code.append(endLabel).append(":").append(NL);
-            
+        }
+        else if(opType == OperationType.LTE){
+            int labelId = comparisonLabelCounter++;
+            String trueLabel = "lte_true_" + labelId;
+            String endLabel = "lte_end_" + labelId;
+
+            code.append("if_icmple ").append(trueLabel).append(NL);
+
+            code.append("iconst_0").append(NL);
+            code.append("goto ").append(endLabel).append(NL);
+
+            code.append(trueLabel).append(":").append(NL);
+            code.append("iconst_1").append(NL);
+
+            code.append(endLabel).append(":").append(NL);
         } else {
             throw new NotImplementedException("Binary operation of type '" + opType + "' not implemented yet.");
         }
@@ -412,9 +427,16 @@ public class JasminGenerator {
             for(var arg : newInst.getArguments()){
                 code.append(apply(arg));
             }
-
-            var arrayName = types.getArrayType(arrayType);
-            code.append("newarray ").append(arrayName).append(NL);
+            var arrayDim = "";
+            var arrayName = "";
+            if(arrayType.getNumDimensions() == 1){
+                arrayDim = "newarray ";
+                arrayName = types.getArrayType(arrayType);
+            } else {
+                arrayDim = "multianewarray ";
+                arrayName = types.getTypeDescriptor(arrayType) + " " + arrayType.getNumDimensions();
+            }
+            code.append(arrayDim).append(arrayName).append(NL);
             return code.toString();
         } else {
             var className = types.getClassName(newInst.getReturnType());
@@ -491,6 +513,46 @@ public class JasminGenerator {
         } else {
             throw new NotImplementedException("Unary operation '"
                     + unaryOp.getOperation().getOpType() + "' is not implemented yet.");
+        }
+
+        return code.toString();
+    }
+
+    private String generateInvokeVirtual(InvokeVirtualInstruction instruction) {
+        var code = new StringBuilder();
+
+        var caller = instruction.getCaller();
+        code.append(apply(caller));
+
+        var args = instruction.getArguments();
+        for (var arg : args) {
+            code.append(apply(arg));
+        }
+
+        var className = types.getClassName(caller.getType());
+
+        var methodName = ((LiteralElement) instruction.getMethodName())
+                .getLiteral()
+                .replace("\"", "");
+
+        var paramsDescriptor = args.stream()
+                .map(arg -> types.getTypeDescriptor(arg.getType()))
+                .collect(Collectors.joining());
+
+        var returnDescriptor = types.getTypeDescriptor(instruction.getReturnType());
+
+        code.append("invokevirtual ")
+                .append(className).append("/").append(methodName)
+                .append("(").append(paramsDescriptor).append(")")
+                .append(returnDescriptor)
+                .append(NL);
+
+        popStack(1 + args.size());
+
+        boolean isVoid = instruction.getReturnType() instanceof BuiltinType bt
+                && bt.getKind() == BuiltinKind.VOID;
+        if (!isVoid) {
+            pushStack(1);
         }
 
         return code.toString();
