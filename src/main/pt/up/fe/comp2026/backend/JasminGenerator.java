@@ -70,6 +70,8 @@ public class JasminGenerator {
         generators.put(InvokeStaticInstruction.class, this::generateCalls);
         generators.put(InvokeVirtualInstruction.class, this::generateCalls);
         generators.put(InvokeSpecialInstruction.class, this::generateCalls);
+        generators.put(PutFieldInstruction.class, this::generatePutField);
+        generators.put(GetFieldInstruction.class, this::generateGetField);
         generators.put(CondBranchInstruction.class, this::generateCondBranch);
         generators.put(GotoInstruction.class, this::generateGoto);
         generators.put(UnaryOpInstruction.class, this::generateUnaryOp);
@@ -164,8 +166,10 @@ public class JasminGenerator {
 
         var accessModifier = field.getFieldAccessModifier();
         var modifier = "";
-        if(accessModifier != AccessModifier.DEFAULT){
+        if (accessModifier != AccessModifier.DEFAULT) {
             modifier = types.getModifier(field.getFieldAccessModifier());
+        } else {
+            modifier = types.getModifier(AccessModifier.PUBLIC);
         }
 
         var staticMod = field.isStaticField() ? "static " : "";
@@ -285,9 +289,23 @@ public class JasminGenerator {
     }
 
     private String generateOperand(Operand operand) {
+        switch (operand.getName()) {
+            case "true" -> {
+                pushStack(1);
+                return "iconst_1" + NL;
+            }
+            case "false" -> {
+                pushStack(1);
+                return "iconst_0" + NL;
+            }
+        }
+
         pushStack(1);
-        // get register
         var reg = currentMethod.getVarTable().get(operand.getName());
+
+        if (reg == null) {
+            throw new RuntimeException("Unknown operand: " + operand.getName());
+        }
 
         return types.getLoad(reg) + NL;
     }
@@ -443,6 +461,53 @@ public class JasminGenerator {
         return code.toString();
     }
 
+    private String generatePutField(PutFieldInstruction putFieldInstruction) {
+        var code = new StringBuilder();
+
+        var target = putFieldInstruction.getObject();
+        var field = putFieldInstruction.getField();
+        var value = putFieldInstruction.getValue();
+
+        code.append(apply(target));
+        code.append(apply(value));
+
+        var className = types.getClassName(target.getType());
+        var fieldName = field.getName();
+        var fieldType = types.getTypeDescriptor(field.getType());
+
+        code.append("putfield ")
+                .append(className).append("/")
+                .append(fieldName).append(" ")
+                .append(fieldType)
+                .append(NL);
+
+        popStack(2);
+        return code.toString();
+    }
+
+    private String generateGetField(GetFieldInstruction getFieldInstruction) {
+        var code = new StringBuilder();
+
+        var target = getFieldInstruction.getObject();
+        var field = getFieldInstruction.getField();
+
+        code.append(apply(target));
+
+        var className = types.getClassName(target.getType());
+        var fieldName = field.getName();
+        var fieldType = types.getTypeDescriptor(field.getType());
+
+        code.append("getfield ")
+                .append(className).append("/")
+                .append(fieldName).append(" ")
+                .append(fieldType)
+                .append(NL);
+
+        popStack(1);
+        pushStack(1);
+        return code.toString();
+    }
+
     private String generateCondBranch(CondBranchInstruction condBranch) {
         var code = new StringBuilder();
         var condition = condBranch.getCondition();
@@ -469,7 +534,7 @@ public class JasminGenerator {
                         + unaryOp.getOperation().getOpType() + "' is not implemented yet.");
             }
 
-            
+
         } else if (condition instanceof BinaryOpInstruction binaryOp) {
             throw new NotImplementedException("Binary condition operation processing not implemented yet.");
 
