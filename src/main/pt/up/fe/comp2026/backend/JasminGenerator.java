@@ -3,17 +3,20 @@ package pt.up.fe.comp2026.backend;
 import org.specs.comp.ollir.*;
 import org.specs.comp.ollir.inst.*;
 import org.specs.comp.ollir.tree.TreeNode;
+import org.specs.comp.ollir.type.ArrayType;
 import org.specs.comp.ollir.type.BuiltinKind;
 import org.specs.comp.ollir.type.BuiltinType;
 import pt.up.fe.comp.jmm.ollir.OllirResult;
 import pt.up.fe.comp.jmm.report.Report;
 import pt.up.fe.comp2026.optimization.OptUtils;
+import pt.up.fe.specs.util.SpecsCheck;
 import pt.up.fe.specs.util.classmap.FunctionClassMap;
 import pt.up.fe.specs.util.exceptions.NotImplementedException;
 import pt.up.fe.specs.util.utilities.StringLines;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
 /**
@@ -67,6 +70,8 @@ public class JasminGenerator {
         generators.put(BinaryOpInstruction.class, this::generateBinaryOp);
         generators.put(ReturnInstruction.class, this::generateReturn);
         generators.put(NewInstruction.class, this::generateNew);
+        generators.put(ArrayLengthInstruction.class, this::generateArrayLength);
+        generators.put(ArrayOperand.class, this::generateArrayAccess);
         generators.put(InvokeStaticInstruction.class, this::generateCalls);
         generators.put(InvokeVirtualInstruction.class, this::generateCalls);
         generators.put(InvokeSpecialInstruction.class, this::generateCalls);
@@ -260,23 +265,55 @@ public class JasminGenerator {
             // store value in the stack in destination
             var lhs = assign.getDest();
 
-            // generate code for loading what's on the right
-            code.append(apply(assign.getRhs()));
+            if(lhs instanceof  ArrayOperand arrayOp){
 
-            popStack(1);
-            // Assume Operand
-            var operand = (Operand) lhs;
+                var reg = currentMethod.getVarTable().get(arrayOp.getName());
+                code.append("aload ").append(reg.getVirtualReg()).append(NL);
+                pushStack(1);
+
+                code.append(apply(arrayOp.getIndexOperands().getFirst()));
+                code.append(apply(assign.getRhs()));
 
 
-            // get register
-            var reg = currentMethod.getVarTable().get(operand.getName());
+                code.append(types.getTypePrefix(arrayOp.getType())).append("astore").append(NL);
+                popStack(3);
 
-            code.append(types.getStore(reg)).append(NL);
+            } else {
 
+
+                // generate code for loading what's on the right
+                code.append(apply(assign.getRhs()));
+
+                popStack(1);
+                // Assume Operand
+                var operand = (Operand) lhs;
+
+
+                // get register
+                var reg = currentMethod.getVarTable().get(operand.getName());
+
+                code.append(types.getStore(reg)).append(NL);
+            }
             return code.toString();
         } finally {
             isInsideAssignment = false;
         }
+    }
+
+    private String generateArrayAccess(ArrayOperand arrayOp) {
+
+        var code = new StringBuilder();
+
+        // store value in the stack in destination
+        var reg = currentMethod.getVarTable().get(arrayOp.getName());
+        code.append("aload ").append(reg.getVirtualReg()).append(NL);
+        pushStack(1);
+
+        code.append(apply(arrayOp.getIndexOperands().getFirst()));
+        code.append(types.getTypePrefix(arrayOp.getType())).append("aload ").append(NL);
+        popStack(1);
+
+        return code.toString();
     }
 
     private String generateSingleOp(SingleOpInstruction singleOp) {
@@ -362,7 +399,21 @@ public class JasminGenerator {
             code.append(trueLabel).append(":").append(NL);
             code.append("iconst_1").append(NL);
             code.append(endLabel).append(":").append(NL);
-            
+        }
+        else if(opType == OperationType.LTE){
+            int labelId = comparisonLabelCounter++;
+            String trueLabel = "lte_true_" + labelId;
+            String endLabel = "lte_end_" + labelId;
+
+            code.append("if_icmple ").append(trueLabel).append(NL);
+
+            code.append("iconst_0").append(NL);
+            code.append("goto ").append(endLabel).append(NL);
+
+            code.append(trueLabel).append(":").append(NL);
+            code.append("iconst_1").append(NL);
+
+            code.append(endLabel).append(":").append(NL);
         } else {
             throw new NotImplementedException("Binary operation of type '" + opType + "' not implemented yet.");
         }
@@ -389,9 +440,37 @@ public class JasminGenerator {
     }
 
     private String generateNew(NewInstruction newInst) {
-        var className = types.getClassName(newInst.getReturnType());
-        pushStack(1);
-        return "new " + className + NL;
+        var type = newInst.getReturnType();
+        if(type instanceof ArrayType arrayType) {
+            var code = new StringBuilder();
+            for(var arg : newInst.getArguments()){
+                code.append(apply(arg));
+            }
+            var arrayDim = "";
+            var arrayName = "";
+            if(arrayType.getNumDimensions() == 1){
+                arrayDim = "newarray ";
+                arrayName = types.getArrayType(arrayType);
+            } else {
+                arrayDim = "multianewarray ";
+                arrayName = types.getTypeDescriptor(arrayType) + " " + arrayType.getNumDimensions();
+            }
+            code.append(arrayDim).append(arrayName).append(NL);
+            return code.toString();
+        } else {
+            var className = types.getClassName(newInst.getReturnType());
+            pushStack(1);
+            return "new " + className + NL;
+        }
+    }
+
+    private String generateArrayLength(ArrayLengthInstruction inst) {
+        var code = new StringBuilder();
+
+        code.append(apply(inst.getCaller()));
+        code.append("arraylength").append(NL);
+
+        return code.toString();
     }
 
     private String generateCalls(CallInstruction callInst) {

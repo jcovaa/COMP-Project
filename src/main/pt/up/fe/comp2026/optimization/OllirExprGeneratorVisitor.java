@@ -9,6 +9,8 @@ import pt.up.fe.comp.jmm.ast.AJmmVisitor;
 import pt.up.fe.comp.jmm.ast.JmmNode;
 import pt.up.fe.comp2026.ast.TypeUtils;
 
+import java.util.List;
+
 import static pt.up.fe.comp2026.jmm.ast.JmmKind.*;
 
 /**
@@ -475,7 +477,14 @@ public class OllirExprGeneratorVisitor extends AJmmVisitor<Void, OllirExprResult
     private OllirExprResult visitNewArrayInitializer(JmmNode node, Void unused) {
         StringBuilder computation = new StringBuilder();
 
-        var elements = node.getChild(1).getChildren();
+        List<JmmNode> elements;
+        if (node.getNumChildren() > 1) {
+            elements = node.getChild(1).getChildren();
+        } else if (node.getNumChildren() == 1) {
+            elements = node.getChild(0).getChildren();
+        } else {
+            elements = List.of();
+        }
         int size = elements.size();
 
 
