@@ -43,6 +43,7 @@ public class JasminGenerator {
 
     private int currentStackSize = 0;
     private int maxStackSize = 0;
+    private int comparisonLabelCounter = 0;
 
     public JasminGenerator(OllirResult ollirResult) {
         this.ollirResult = ollirResult;
@@ -69,6 +70,9 @@ public class JasminGenerator {
         generators.put(InvokeStaticInstruction.class, this::generateCalls);
         generators.put(InvokeVirtualInstruction.class, this::generateCalls);
         generators.put(InvokeSpecialInstruction.class, this::generateCalls);
+        generators.put(CondBranchInstruction.class, this::generateCondBranch);
+        generators.put(GotoInstruction.class, this::generateGoto);
+        generators.put(UnaryOpInstruction.class, this::generateUnaryOp);
     }
 
 
@@ -189,6 +193,7 @@ public class JasminGenerator {
         utils = new OptUtils(null);
         currentStackSize = 0;
         maxStackSize = 0;
+        comparisonLabelCounter = 0;
 
         var code = new StringBuilder();
 
@@ -213,17 +218,25 @@ public class JasminGenerator {
 
         var bodyCode = new StringBuilder();
         for (var inst : method.getInstructions()) {
-            var instCode = StringLines.getLines(apply(inst)).stream()
-                    .collect(Collectors.joining(NL + TAB, TAB, NL));
+            for (var label : method.getLabels(inst)) {
+                bodyCode.append(label).append(":").append(NL);
+            }
 
-            bodyCode.append(instCode);
+            var rawInstCode = apply(inst);
+            var indentedInstCode = StringLines.getLines(rawInstCode).stream()
+                    .map(line -> line.trim().isEmpty() ? line : TAB + line)
+                    .collect(Collectors.joining(NL));
+
+            if (!indentedInstCode.isEmpty()) {
+                bodyCode.append(indentedInstCode).append(NL);
+            }
         }
 
         // Add limits
         code.append(TAB).append(".limit stack ").append(maxStackSize).append(NL);
         code.append(TAB).append(".limit locals ").append(calculateLocals(method)).append(NL);
 
-        code.append(TAB).append(bodyCode);
+        code.append(bodyCode);
 
         code.append(".end method\n");
         //System.out.println("METHOD:\n" + code);
@@ -289,17 +302,53 @@ public class JasminGenerator {
         code.append(apply(binaryOp.getRightOperand()));
         popStack(1);
 
+        var opType = binaryOp.getOperation().getOpType();
 
-        var typePrefix = types.getTypePrefix(binaryOp.getOperation().getTypeInfo());
+        if(opType == OperationType.ADD || opType == OperationType.MUL || opType == OperationType.DIV || opType == OperationType.SUB) {
 
-        // apply operation
-        var op = switch (binaryOp.getOperation().getOpType()) {
-            case ADD -> "add";
-            case MUL -> "mul";
-            default -> throw new NotImplementedException(binaryOp.getOperation().getOpType());
-        };
+            var typePrefix = types.getTypePrefix(binaryOp.getOperation().getTypeInfo());
 
-        code.append(typePrefix + op).append(NL);
+            // apply operation
+            var op = switch (binaryOp.getOperation().getOpType()) {
+                case ADD -> "add";
+                case MUL -> "mul";
+                case DIV -> "div";
+                case SUB -> "sub";
+                default -> throw new NotImplementedException(binaryOp.getOperation().getOpType());
+            };
+
+            code.append(typePrefix).append(op).append(NL);
+        } else if (opType == OperationType.LTH) {
+            int labelId = comparisonLabelCounter++;
+            String trueLabel = "lth_true_" + labelId;
+            String endLabel = "lth_end_" + labelId;
+
+            code.append("if_icmplt ").append(trueLabel).append(NL);
+
+            code.append("iconst_0").append(NL);
+            code.append("goto ").append(endLabel).append(NL);
+
+            code.append(trueLabel).append(":").append(NL);
+            code.append("iconst_1").append(NL);
+
+            code.append(endLabel).append(":").append(NL);
+        } else if (opType == OperationType.EQ) {
+            int uniqueId = comparisonLabelCounter++;
+            String trueLabel = "eq_true_" + uniqueId;
+            String endLabel = "eq_end_" + uniqueId;
+
+            code.append("if_icmpeq ").append(trueLabel).append(NL);
+            code.append("iconst_0").append(NL);
+            code.append("goto ").append(endLabel).append(NL);
+
+            code.append(trueLabel).append(":").append(NL);
+            code.append("iconst_1").append(NL);
+            code.append(endLabel).append(":").append(NL);
+            
+        } else {
+            throw new NotImplementedException("Binary operation of type '" + opType + "' not implemented yet.");
+        }
+
 
         return code.toString();
     }
@@ -389,6 +438,70 @@ public class JasminGenerator {
                 code.append("pop").append(NL);
                 popStack(1);
             }
+        }
+
+        return code.toString();
+    }
+
+    private String generateCondBranch(CondBranchInstruction condBranch) {
+        var code = new StringBuilder();
+        var condition = condBranch.getCondition();
+
+        if (condition instanceof SingleOpInstruction singleOp) {
+            Element operand = singleOp.getSingleOperand();
+            code.append(apply(operand));
+            popStack(1);
+
+            code.append("ifne ").append(condBranch.getLabel()).append(NL);
+
+        } else if (condition instanceof UnaryOpInstruction unaryOp ) {
+            var opType = unaryOp.getOperation().getOpType();
+
+            if (opType != OperationType.LOGICAL_NOT || "LOGICAL_NOT".equals(opType.name())) {
+                Element operand = unaryOp.getOperand();
+                code.append(apply(operand));
+                popStack(1);
+
+                code.append("ifeq ").append(condBranch.getLabel()).append(NL);
+
+            } else {
+                throw new NotImplementedException("Unary operation '"
+                        + unaryOp.getOperation().getOpType() + "' is not implemented yet.");
+            }
+
+            
+        } else if (condition instanceof BinaryOpInstruction binaryOp) {
+            throw new NotImplementedException("Binary condition operation processing not implemented yet.");
+
+        } else {
+            throw new RuntimeException("Unexpected instruction type wrapped inside branch condition: "
+                    + condition.getClass().getName());
+        }
+
+        return code.toString();
+    }
+
+    private String generateGoto(GotoInstruction gotoInst) {
+        return "goto " + gotoInst.getLabel() + NL;
+    }
+
+    private String generateUnaryOp(UnaryOpInstruction unaryOp) {
+        var code = new StringBuilder();
+        var opType = unaryOp.getOperation().getOpType();
+
+        if (opType != OperationType.LOGICAL_NOT || "LOGICAL_NOT".equals(opType.name())) {
+            Element operand = unaryOp.getOperand();
+            code.append(apply(operand));
+
+            code.append("iconst_1").append(NL);
+            pushStack(1);
+
+            code.append("ixor").append(NL);
+            popStack(1);
+
+        } else {
+            throw new NotImplementedException("Unary operation '"
+                    + unaryOp.getOperation().getOpType() + "' is not implemented yet.");
         }
 
         return code.toString();
