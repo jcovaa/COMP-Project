@@ -374,80 +374,33 @@ public class JasminGenerator {
             };
 
             code.append(typePrefix).append(op).append(NL);
-        } else if (opType == OperationType.LTH) {
-            int labelId = comparisonLabelCounter++;
-            String trueLabel = "lth_true_" + labelId;
-            String endLabel = "lth_end_" + labelId;
+        } else if (opType == OperationType.LTH || opType == OperationType.EQ || opType == OperationType.NEQ || opType == OperationType.LTE || opType == OperationType.GTH || opType == OperationType.GTE) {
+        String instruction = switch (opType) {
+            case LTH -> "if_icmplt";
+            case EQ -> "if_icmpeq";
+            case NEQ -> "if_icmpne";
+            case LTE -> "if_icmple";
+            case GTE -> "if_icmpge";
+            case GTH -> "if_icmpgt";
+            default -> throw new NotImplementedException("Binary operation of type '" + opType + "' not implemented yet.");
+        };
 
-            code.append("if_icmplt ").append(trueLabel).append(NL);
+        int labelId = comparisonLabelCounter++;
+        String trueLabel = "cmp_true_" + labelId;
+        String endLabel = "cmp_end_" + labelId;
 
-            code.append("iconst_0").append(NL);
-            code.append("goto ").append(endLabel).append(NL);
+        code.append(instruction).append(" ").append(trueLabel).append(NL);
 
-            code.append(trueLabel).append(":").append(NL);
-            code.append("iconst_1").append(NL);
+        code.append("iconst_0").append(NL);
+        code.append("goto ").append(endLabel).append(NL);
 
-            code.append(endLabel).append(":").append(NL);
-        } else if (opType == OperationType.EQ) {
-            int uniqueId = comparisonLabelCounter++;
-            String trueLabel = "eq_true_" + uniqueId;
-            String endLabel = "eq_end_" + uniqueId;
+        code.append(trueLabel).append(":").append(NL);
+        code.append("iconst_1").append(NL);
 
-            code.append("if_icmpeq ").append(trueLabel).append(NL);
-            code.append("iconst_0").append(NL);
-            code.append("goto ").append(endLabel).append(NL);
-
-            code.append(trueLabel).append(":").append(NL);
-            code.append("iconst_1").append(NL);
-            code.append(endLabel).append(":").append(NL);
-        }
-        else if (opType == OperationType.NEQ) {
-            int uniqueId = comparisonLabelCounter++;
-            String trueLabel = "neq_true_" + uniqueId;
-            String endLabel = "neq_end_" + uniqueId;
-
-            code.append("if_icmpne ").append(trueLabel).append(NL);
-            code.append("iconst_0").append(NL);
-            code.append("goto ").append(endLabel).append(NL);
-
-            code.append(trueLabel).append(":").append(NL);
-            code.append("iconst_1").append(NL);
-            code.append(endLabel).append(":").append(NL);
-        }
-        else if(opType == OperationType.LTE){
-            int labelId = comparisonLabelCounter++;
-            String trueLabel = "lte_true_" + labelId;
-            String endLabel = "lte_end_" + labelId;
-
-            code.append("if_icmple ").append(trueLabel).append(NL);
-
-            code.append("iconst_0").append(NL);
-            code.append("goto ").append(endLabel).append(NL);
-
-            code.append(trueLabel).append(":").append(NL);
-            code.append("iconst_1").append(NL);
-
-            code.append(endLabel).append(":").append(NL);
-        }else if (opType == OperationType.GTE) {
-            int labelId = comparisonLabelCounter++;
-            String trueLabel = "gte_true_" + labelId;
-            String endLabel = "gte_end_" + labelId;
-
-            code.append("if_icmpge ").append(trueLabel).append(NL);
-
-            code.append("iconst_0").append(NL);
-            code.append("goto ").append(endLabel).append(NL);
-
-            code.append(trueLabel).append(":").append(NL);
-            code.append("iconst_1").append(NL);
-
-            code.append(endLabel).append(":").append(NL);
-        }
-        else {
-            throw new NotImplementedException("Binary operation of type '" + opType + "' not implemented yet.");
-        }
-
-
+        code.append(endLabel).append(":").append(NL);
+    } else {
+        throw new NotImplementedException("Binary operation of type '" + opType + "' not implemented yet.");
+    }
         return code.toString();
     }
 
