@@ -78,7 +78,7 @@ public class JasminUtils {
         }
 
         if( type instanceof ArrayType arrayType){
-            return "[" + getTypeDescriptor(arrayType.getElementType());
+            return "[".repeat(arrayType.getNumDimensions()) + getTypeDescriptor(arrayType.getElementType());
         }
 
         if (type instanceof ClassType classType) {
@@ -114,6 +114,10 @@ public class JasminUtils {
             return fullClassnames.get(className);
         }
 
+        if (className.contains(".")) {
+            return className.replace('.', '/');
+        }
+
         try {
             Class.forName("java.lang." + className);
             return "java/lang/" + className;
@@ -128,6 +132,24 @@ public class JasminUtils {
             return getFullClassName(name);
         }
         throw new RuntimeException("Cannot get class name for type: " + type);
+    }
+
+    public String getArrayType(Type type) {
+        if (!(type instanceof ArrayType arrayType)) {
+            throw new RuntimeException("Expected ArrayType, got: " + type);
+        }
+
+        var elemType = arrayType.getElementType();
+
+        if(elemType instanceof BuiltinType bt){
+            return switch (bt.getKind()) {
+                case INT32   -> "int";
+                case BOOLEAN -> "boolean";
+                default -> throw new RuntimeException(
+                        "newarray not implemented for element kind: " + bt.getKind());
+            };
+        }
+        throw new RuntimeException("newarray not implemented for element type: " + elemType);
     }
 
 }

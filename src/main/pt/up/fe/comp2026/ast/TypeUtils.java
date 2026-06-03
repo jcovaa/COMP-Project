@@ -303,6 +303,10 @@ public class TypeUtils {
                 if (field.isPresent()) return field.get().type();
             }
 
+            var superType = resolveSuperMethodReturn(methodName);
+            if (superType != null) return superType;
+
+
             return null;
         }
 
@@ -318,6 +322,22 @@ public class TypeUtils {
                 var field = imported.getField(methodName);
                 if (field.isPresent()) return field.get().type();
             }
+        }
+
+        return null;
+    }
+
+    private JmmType resolveSuperMethodReturn(String methodName) {
+        var superName = table.getSuper();
+        if (superName == null || superName.isEmpty()) return null;
+
+        var superTable = table.getImportedSymbolTable(superName)
+                .or(() -> table.getImportedFullyQualifiedName(superName)
+                        .flatMap(table::getImportedSymbolTable));
+
+        if (superTable.isPresent()) {
+            var method = superTable.get().getMethods(methodName).stream().findFirst();
+            if (method.isPresent()) return method.get().returnType();
         }
 
         return null;
