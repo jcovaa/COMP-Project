@@ -299,19 +299,30 @@ public class JasminGenerator {
                 popStack(3);
 
             } else {
-
-
-                // generate code for loading what's on the right
-                code.append(apply(assign.getRhs()));
-
-                popStack(1);
                 // Assume Operand
                 var operand = (Operand) lhs;
-
 
                 // get register
                 var reg = currentMethod.getVarTable().get(operand.getName());
 
+                if (assign.getRhs() instanceof BinaryOpInstruction binOp) {
+                    var binOpType = binOp.getOperation().getOpType();
+                    if ((binOpType == OperationType.ADD || binOpType == OperationType.SUB)
+                            && binOp.getLeftOperand() instanceof Operand leftOp
+                            && binOp.getRightOperand() instanceof LiteralElement lit
+                            && leftOp.getName().equals(operand.getName())
+                            && reg != null) {
+
+                        var increment = binOpType == OperationType.ADD
+                                ? lit.getLiteral()
+                                : "-" + lit.getLiteral();
+                        return "iinc " + reg.getVirtualReg() + " " + increment + NL;
+                    }
+                }
+
+                // generate code for loading what's on the right
+                code.append(apply(assign.getRhs()));
+                popStack(1);
                 code.append(types.getStore(reg)).append(NL);
             }
             return code.toString();
@@ -342,7 +353,14 @@ public class JasminGenerator {
 
     private String generateLiteral(LiteralElement literal) {
         pushStack(1);
-        return "ldc " + literal.getLiteral() + NL;
+
+        var val = Integer.parseInt(literal.getLiteral());
+
+        if (val == -1)                     return "iconst_m1" + NL;
+        if (val >= 0 && val <= 5)          return "iconst_" + val + NL;
+        if (val >= -128 && val <= 127)     return "bipush " + val + NL;
+        if (val >= -32768 && val <= 32767) return "sipush " + val + NL;
+        return "ldc " + val + NL;
     }
 
     private String generateOperand(Operand operand) {
@@ -372,14 +390,14 @@ public class JasminGenerator {
 
         var code = new StringBuilder();
 
-        // load values on the left and on the right
-        code.append(apply(binaryOp.getLeftOperand()));
-        code.append(apply(binaryOp.getRightOperand()));
-        popStack(1);
-
         var opType = binaryOp.getOperation().getOpType();
 
         if(opType == OperationType.ADD || opType == OperationType.MUL || opType == OperationType.DIV || opType == OperationType.SUB || opType == OperationType.REM) {
+
+            // load values on the left and on the right
+            code.append(apply(binaryOp.getLeftOperand()));
+            code.append(apply(binaryOp.getRightOperand()));
+            popStack(1);
 
             var typePrefix = types.getTypePrefix(binaryOp.getOperation().getTypeInfo());
 
@@ -395,32 +413,59 @@ public class JasminGenerator {
 
             code.append(typePrefix).append(op).append(NL);
         } else if (opType == OperationType.LTH || opType == OperationType.EQ || opType == OperationType.NEQ || opType == OperationType.LTE || opType == OperationType.GTH || opType == OperationType.GTE) {
-        String instruction = switch (opType) {
-            case LTH -> "if_icmplt";
-            case EQ -> "if_icmpeq";
-            case NEQ -> "if_icmpne";
-            case LTE -> "if_icmple";
-            case GTE -> "if_icmpge";
-            case GTH -> "if_icmpgt";
-            default -> throw new NotImplementedException("Binary operation of type '" + opType + "' not implemented yet.");
-        };
+            String instruction;
 
-        int labelId = comparisonLabelCounter++;
-        String trueLabel = "cmp_true_" + labelId;
-        String endLabel = "cmp_end_" + labelId;
+            boolean rightIsZero = binaryOp.getRightOperand() instanceof LiteralElement lit
+                    && lit.getLiteral().equals("0");
 
-        code.append(instruction).append(" ").append(trueLabel).append(NL);
+            if (rightIsZero) {
+                code.append(apply(binaryOp.getLeftOperand()));
 
-        code.append("iconst_0").append(NL);
-        code.append("goto ").append(endLabel).append(NL);
+                instruction = switch (opType) {
+                    case LTH -> "iflt ";
+                    case GTH -> "ifgt ";
+                    case LTE -> "ifle ";
+                    case GTE -> "ifge ";
+                    case EQ -> "ifeq ";
+                    case NEQ -> "ifne ";
+                    default ->
+                            throw new NotImplementedException("Binary operation of type '" + opType + "' not implemented yet.");
+                };
+            }else {
 
-        code.append(trueLabel).append(":").append(NL);
-        code.append("iconst_1").append(NL);
+                // load values on the left and on the right
+                code.append(apply(binaryOp.getLeftOperand()));
+                code.append(apply(binaryOp.getRightOperand()));
+                popStack(1);
 
-        code.append(endLabel).append(":").append(NL);
-    } else {
-        throw new NotImplementedException("Binary operation of type '" + opType + "' not implemented yet.");
-    }
+                instruction = switch (opType) {
+                    case LTH -> "if_icmplt";
+                    case EQ -> "if_icmpeq";
+                    case NEQ -> "if_icmpne";
+                    case LTE -> "if_icmple";
+                    case GTE -> "if_icmpge";
+                    case GTH -> "if_icmpgt";
+                    default ->
+                            throw new NotImplementedException("Binary operation of type '" + opType + "' not implemented yet.");
+                };
+            }
+
+            int labelId = comparisonLabelCounter++;
+            String trueLabel = "cmp_true_" + labelId;
+            String endLabel = "cmp_end_" + labelId;
+
+            code.append(instruction).append(" ").append(trueLabel).append(NL);
+
+            code.append("iconst_0").append(NL);
+            code.append("goto ").append(endLabel).append(NL);
+
+            code.append(trueLabel).append(":").append(NL);
+            code.append("iconst_1").append(NL);
+
+            code.append(endLabel).append(":").append(NL);
+        } else {
+            throw new NotImplementedException("Binary operation of type '" + opType + "' not implemented yet.");
+        }
         return code.toString();
     }
 
