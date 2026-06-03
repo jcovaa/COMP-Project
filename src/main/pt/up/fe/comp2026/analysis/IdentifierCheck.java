@@ -6,6 +6,9 @@ import pt.up.fe.comp.jmm.ast.JmmNode;
 import pt.up.fe.comp2026.ast.TypeUtils;
 import pt.up.fe.comp2026.jmm.ast.JmmKind;
 import pt.up.fe.comp2026.symboltable.JmmSymbolTable;
+import pt.up.fe.comp.jmm.analysis.table.type.JmmType;
+import pt.up.fe.comp.jmm.analysis.table.type.impls.JmmArrayType;
+import pt.up.fe.comp.jmm.analysis.table.type.impls.JmmClassType;
 
 import static pt.up.fe.comp2026.jmm.ast.JmmKind.*;
 
@@ -104,7 +107,7 @@ public class IdentifierCheck extends AnalysisVisitor {
             var returnExpr = returnStmt.getChild(0);
             var actualType = TypeUtils.with(table).getExprType(returnExpr);
 
-            if (!actualType.equals(expectedReturnType)) {
+            if (!typesMatch(expectedReturnType, actualType)) {
                 addReport(newError(returnStmt,
                         String.format("Type mismatch: method expects '%s' but got '%s'.",
                                 expectedReturnType, actualType)));
@@ -112,5 +115,26 @@ public class IdentifierCheck extends AnalysisVisitor {
         }
 
         return null;
+    }
+
+    private boolean typesMatch(JmmType expected, JmmType actual) {
+        if (expected == null || actual == null) {
+            return false;
+        }
+
+        if (expected.equals(actual)) {
+            return true;
+        }
+
+        if (expected instanceof JmmClassType expectedClass && actual instanceof JmmClassType actualClass) {
+            return expectedClass.name().equals(actualClass.name());
+        }
+
+        if (expected instanceof JmmArrayType(JmmType expectedItem, int expectedDim)
+                && actual instanceof JmmArrayType(JmmType actualItem, int actualDim)) {
+            return expectedDim == actualDim && typesMatch(expectedItem, actualItem);
+        }
+
+        return false;
     }
 }
