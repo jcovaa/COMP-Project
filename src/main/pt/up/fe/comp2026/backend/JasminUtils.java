@@ -114,6 +114,10 @@ public class JasminUtils {
             return fullClassnames.get(className);
         }
 
+        if (className.contains(".")) {
+            return className.replace('.', '/');
+        }
+
         try {
             Class.forName("java.lang." + className);
             return "java/lang/" + className;
