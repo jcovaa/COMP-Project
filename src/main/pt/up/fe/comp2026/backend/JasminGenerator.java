@@ -428,7 +428,22 @@ public class JasminGenerator {
             code.append("iconst_1").append(NL);
 
             code.append(endLabel).append(":").append(NL);
-        } else {
+        }else if (opType == OperationType.GTE) {
+            int labelId = comparisonLabelCounter++;
+            String trueLabel = "gte_true_" + labelId;
+            String endLabel = "gte_end_" + labelId;
+
+            code.append("if_icmpge ").append(trueLabel).append(NL);
+
+            code.append("iconst_0").append(NL);
+            code.append("goto ").append(endLabel).append(NL);
+
+            code.append(trueLabel).append(":").append(NL);
+            code.append("iconst_1").append(NL);
+
+            code.append(endLabel).append(":").append(NL);
+        }
+        else {
             throw new NotImplementedException("Binary operation of type '" + opType + "' not implemented yet.");
         }
 
