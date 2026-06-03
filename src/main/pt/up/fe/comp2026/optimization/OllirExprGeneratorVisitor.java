@@ -547,20 +547,38 @@ public class OllirExprGeneratorVisitor extends AJmmVisitor<Void, OllirExprResult
         StringBuilder computation = new StringBuilder();
         String id;
         JmmType type;
+        String varCode;
 
         if (node.hasAttribute("value")) {
             id = ollirTypes.sanitizeId(node.get("value"));
             type = types.getExprType(node);
+
+            boolean isField = currentMethod != null &&
+                    !currentMethod.getLocalVariable(id).isPresent() &&
+                    !currentMethod.getParameter(id).isPresent() &&
+                    table.getFields().stream().anyMatch(f -> f.name().equals(id));
+
+            String ollirType = ollirTypes.toOllirType(type);
+
+            if (isField) {
+                String tmp = ollirTypes.nextTemp() + ollirType;
+                computation.append(tmp)
+                        .append(SPACE).append(ASSIGN).append(ollirType).append(SPACE)
+                        .append("getfield(this, ").append(id).append(ollirType)
+                        .append(")").append(ollirType).append(END_STMT);
+                varCode = tmp;
+            } else {
+                varCode = id + ollirType;
+            }
         } else {
             var result = visit(node.getChild(0));
             computation.append(result.getComputation());
-
             id = result.getCode().split("\\.")[0];
             type = types.getExprType(node.getChild(0));
+            varCode = result.getCode();
         }
 
         String ollirType = ollirTypes.toOllirType(type);
-        String varCode = id + ollirType;
         String op = node.get("op").equals("++") ? "+" : "-";
 
         String tmpRes = ollirTypes.nextTemp() + ollirType;
@@ -568,8 +586,17 @@ public class OllirExprGeneratorVisitor extends AJmmVisitor<Void, OllirExprResult
                 .append(" ").append(varCode).append(" ").append(op).append(ollirType)
                 .append(" 1").append(ollirType).append(";\n");
 
-        computation.append(varCode).append(" :=").append(ollirType)
-                .append(" ").append(tmpRes).append(";\n");
+        // para o assign de volta, usa putfield se for field
+        boolean isField = table.getFields().stream().anyMatch(f -> f.name().equals(id));
+        if (isField) {
+            computation.append("putfield(this.")
+                    .append(ollirTypes.sanitizeId(table.getClassName()))
+                    .append(", ").append(id).append(ollirType)
+                    .append(", ").append(tmpRes).append(").V").append(END_STMT);
+        } else {
+            computation.append(id).append(ollirType).append(" :=").append(ollirType)
+                    .append(" ").append(tmpRes).append(";\n");
+        }
 
         return new OllirExprResult(tmpRes, computation.toString());
     }
