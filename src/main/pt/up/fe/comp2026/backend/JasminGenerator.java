@@ -299,19 +299,30 @@ public class JasminGenerator {
                 popStack(3);
 
             } else {
-
-
-                // generate code for loading what's on the right
-                code.append(apply(assign.getRhs()));
-
-                popStack(1);
                 // Assume Operand
                 var operand = (Operand) lhs;
-
 
                 // get register
                 var reg = currentMethod.getVarTable().get(operand.getName());
 
+                if (assign.getRhs() instanceof BinaryOpInstruction binOp) {
+                    var binOpType = binOp.getOperation().getOpType();
+                    if ((binOpType == OperationType.ADD || binOpType == OperationType.SUB)
+                            && binOp.getLeftOperand() instanceof Operand leftOp
+                            && binOp.getRightOperand() instanceof LiteralElement lit
+                            && leftOp.getName().equals(operand.getName())
+                            && reg != null) {
+
+                        var increment = binOpType == OperationType.ADD
+                                ? lit.getLiteral()
+                                : "-" + lit.getLiteral();
+                        return "iinc " + reg.getVirtualReg() + " " + increment + NL;
+                    }
+                }
+
+                // generate code for loading what's on the right
+                code.append(apply(assign.getRhs()));
+                popStack(1);
                 code.append(types.getStore(reg)).append(NL);
             }
             return code.toString();
