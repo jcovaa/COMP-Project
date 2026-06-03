@@ -253,7 +253,7 @@ public class OllirExprGeneratorVisitor extends AJmmVisitor<Void, OllirExprResult
         if (FUNCTION_CALL.check(node)) {
             invokeType = "invokevirtual";
             base = "this." + ollirTypes.sanitizeId(table.getClassName());
-            receiverType = types.getExprType(node.getChild(0));
+            receiverType = JmmClassType.ofInstance(table.getFullyQualifiedName(), false);
         }
         else {
             JmmNode receiverNode = node.getChild(0);

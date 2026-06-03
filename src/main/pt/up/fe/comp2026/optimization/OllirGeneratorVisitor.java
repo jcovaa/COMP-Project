@@ -145,28 +145,7 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
     }
 
     private String visitIfStmt(JmmNode node, Void unused){
-        var firstChild = node.getChild(0);
-
-        if (firstChild.getKind().equals(IF_EXPR) && firstChild.getNumChildren() == 1){
-            var thenBlock = firstChild.getChild(0);
-            var code = new StringBuilder();
-            for (var stmt : thenBlock.getChildren()) {
-                code.append(visit(stmt));
-            }
-            return code.toString();
-        }
-
-        if (firstChild.getKind().equals(ELSE_EXPR)) {
-            var elseBlock = firstChild.getChild(0);
-            var code = new StringBuilder();
-            for (var stmt : elseBlock.getChildren()) {
-                code.append(visit(stmt));
-            }
-            return code.toString();
-
-        }
-
-        var ifExpr = firstChild;
+        var ifExpr = node.getChild(0);;
         var condition = ifExpr.getChild(0);
         var thenBlock = ifExpr.getChild(1);
 
@@ -191,38 +170,35 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
 
 
         //ELSE
+        code.append(ifFalse).append(LABEL_SUFFIX);
         if (node.getNumChildren() > 1) {
-            var elseBlock = node.getChild(1).getChild(0);
-            code.append(ifFalse) ;
-            code.append(LABEL_SUFFIX);
-
-            if (elseBlock.getKind().equals("IF_STMT")) {
-                code.append(visit(elseBlock));
-            } else {
-                for (var stmt : elseBlock.getChildren()) {
-                    code.append(visit(stmt));
-                }
-            }
-        } else {
-            code.append(ifFalse);
-            code.append(LABEL_SUFFIX);
+            var elseExpr = node.getChild(1);
+            var elseStmt = elseExpr.getChild(0);
+            code.append(visitBlockOrStmt(elseStmt));
         }
+
         code.append(GOTO);
         code.append(SPACE);
         code.append(ifEnd);
         code.append(END_STMT);
 
         //IF
-        code.append(ifTrue);
-        code.append(LABEL_SUFFIX);
-        for (var stmt : thenBlock.getChildren()) {
-            code.append(visit(stmt));
-        }
+        code.append(ifTrue).append(LABEL_SUFFIX);
+        code.append(visitBlockOrStmt(thenBlock));
 
         code.append(ifEnd);
         code.append(LABEL_SUFFIX);
 
         return code.toString();
+    }
+
+    private String visitBlockOrStmt(JmmNode node) {
+        if (BLOCK.check(node)) {
+            var sb = new StringBuilder();
+            for (var stmt : node.getChildren()) sb.append(visit(stmt));
+            return sb.toString();
+        }
+        return visit(node);
     }
 
     private String visitReturn(JmmNode node, Void unused) {

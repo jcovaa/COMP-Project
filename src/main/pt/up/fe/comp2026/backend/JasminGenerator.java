@@ -400,6 +400,19 @@ public class JasminGenerator {
             code.append("iconst_1").append(NL);
             code.append(endLabel).append(":").append(NL);
         }
+        else if (opType == OperationType.NEQ) {
+            int uniqueId = comparisonLabelCounter++;
+            String trueLabel = "neq_true_" + uniqueId;
+            String endLabel = "neq_end_" + uniqueId;
+
+            code.append("if_icmpne ").append(trueLabel).append(NL);
+            code.append("iconst_0").append(NL);
+            code.append("goto ").append(endLabel).append(NL);
+
+            code.append(trueLabel).append(":").append(NL);
+            code.append("iconst_1").append(NL);
+            code.append(endLabel).append(":").append(NL);
+        }
         else if(opType == OperationType.LTE){
             int labelId = comparisonLabelCounter++;
             String trueLabel = "lte_true_" + labelId;
