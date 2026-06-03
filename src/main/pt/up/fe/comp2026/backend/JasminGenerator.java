@@ -359,7 +359,7 @@ public class JasminGenerator {
 
         var opType = binaryOp.getOperation().getOpType();
 
-        if(opType == OperationType.ADD || opType == OperationType.MUL || opType == OperationType.DIV || opType == OperationType.SUB) {
+        if(opType == OperationType.ADD || opType == OperationType.MUL || opType == OperationType.DIV || opType == OperationType.SUB || opType == OperationType.REM) {
 
             var typePrefix = types.getTypePrefix(binaryOp.getOperation().getTypeInfo());
 
@@ -369,6 +369,7 @@ public class JasminGenerator {
                 case MUL -> "mul";
                 case DIV -> "div";
                 case SUB -> "sub";
+                case REM -> "rem";
                 default -> throw new NotImplementedException(binaryOp.getOperation().getOpType());
             };
 
