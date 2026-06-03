@@ -364,16 +364,16 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
         if(superClass != null){
             return """
                 .construct "<init>"().V {
-                    %s
                     invokespecial(this.%s, "<init>").V; 
+                    %s
                 }
-                """.formatted(buildFields(node), superClass);
+                """.formatted(superClass, buildFields(node));
         }
 
         return """
                 .construct "<init>"().V {
-                    %s
                     invokespecial(this.Object, "<init>").V; 
+                    %s
                 }
                 """.formatted(buildFields(node));
     }

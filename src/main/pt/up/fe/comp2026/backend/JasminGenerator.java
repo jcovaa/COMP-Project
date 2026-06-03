@@ -132,16 +132,7 @@ public class JasminGenerator {
 
         }
         code.append(NL);
-        // generate a single constructor method
-        var defaultConstructor = """
-                ;default constructor
-                .method public <init>()V
-                    aload_0
-                    invokespecial %s/<init>()V
-                    return
-                .end method
-                """.formatted(fullSuperClass);
-        code.append(defaultConstructor);
+
 
         // generate code for all other methods
         for (var method : ollirResult.getOllirClass().getMethods()) {
@@ -150,12 +141,40 @@ public class JasminGenerator {
             // that receives no arguments, and has been already added
             // previously
             if (method.isConstructMethod()) {
-                continue;
+                code.append(generateConstructor(method));
+            }else {
+                code.append(apply(method));
             }
-
-            code.append(apply(method));
         }
 
+        return code.toString();
+    }
+
+    private String generateConstructor(Method method) {
+        currentMethod = method;
+        utils = new OptUtils(null);
+        currentStackSize = 0;
+        maxStackSize = 0;
+        comparisonLabelCounter = 0;
+
+        var body = new StringBuilder();
+        for (var inst : method.getInstructions()) {
+            var raw = apply(inst);
+            var indented = StringLines.getLines(raw).stream()
+                    .map(line -> line.trim().isEmpty() ? line : TAB + line)
+                    .collect(Collectors.joining(NL));
+            if (!indented.isEmpty()) body.append(indented).append(NL);
+        }
+
+        var code = new StringBuilder();
+        code.append("\n.method public <init>()V").append(NL);
+        code.append(TAB).append(".limit stack ").append(maxStackSize).append(NL);
+        code.append(TAB).append(".limit locals ").append(calculateLocals(method)).append(NL);
+        code.append(body);
+        code.append(TAB).append("return").append(NL);
+        code.append(".end method\n");
+
+        currentMethod = null;
         return code.toString();
     }
 
@@ -186,9 +205,7 @@ public class JasminGenerator {
         code.append(".field ").append(modifier)
                 .append(staticMod)
                 .append("'").append(fieldName).append("' ")
-                .append(type)
-                .append(NL);
-
+                .append(type).append(NL);
 
         return code.toString();
     }
@@ -206,8 +223,11 @@ public class JasminGenerator {
 
         var code = new StringBuilder();
 
-        // TODO: Modifier is hard-coded
-        var modifier = types.getModifier(AccessModifier.PUBLIC);
+        var accessModifier = method.getMethodAccessModifier();
+        var modifier = "";
+        if (accessModifier != AccessModifier.DEFAULT) {
+            modifier = types.getModifier(accessModifier);
+        }
 
         var staticMod = method.isStaticMethod() ? "static " : "";
 
@@ -524,7 +544,7 @@ public class JasminGenerator {
         var retType = types.getTypeDescriptor(callInst.getReturnType());
 
         var caller = callInst.getCaller();
-        boolean isThis = caller instanceof Operand op && "this".equals(op.getName());
+        boolean isThis = caller instanceof Operand op && "this".equals(op.getName()) && !(callInst instanceof InvokeSpecialInstruction);
         if (isThis) {
             className = ollirResult.getOllirClass().getClassFullyQualifiedName().replace('.', '/');
         }
