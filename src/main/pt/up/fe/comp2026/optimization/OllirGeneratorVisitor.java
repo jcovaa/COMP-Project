@@ -395,13 +395,12 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
         var whileTrue  = OptUtils.nextLabel("whileTrue");
         var whileExit = OptUtils.nextLabel("whileExit");
 
-        var condVisit = exprVisitor.visit(condition);
-
         var code = new StringBuilder();
 
+        code.append(whileCond).append(LABEL_SUFFIX).append(NL);
 
-        code.append(whileCond);
-        code.append(LABEL_SUFFIX);
+        var condVisit = exprVisitor.visit(condition);
+
         code.append(condVisit.getComputation());
 
         code.append(IF);
@@ -420,6 +419,7 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
 
         code.append(whileTrue);
         code.append(LABEL_SUFFIX);
+        code.append(NL);
         for (var stmt : thenBlock.getChildren()) {
             code.append(visit(stmt));
         }
@@ -430,6 +430,7 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
 
         code.append(whileExit);
         code.append(LABEL_SUFFIX);
+        code.append(NL);
         code.append(SPACE);
 
         return code.toString();
@@ -439,46 +440,27 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
         var thenBlock = node.getChild(0);
         var condition = node.getChild(1);
 
-        var whileCond  = OptUtils.nextLabel("whileCond");
-        var whileTrue  = OptUtils.nextLabel("whileTrue");
-        var whileExit = OptUtils.nextLabel("whileExit");
-
-        var condVisit = exprVisitor.visit(condition);
+        var doStart = OptUtils.nextLabel("doStart");
+        var doCond = OptUtils.nextLabel("doCond");
+        var doExit = OptUtils.nextLabel("doExit");
 
         var code = new StringBuilder();
 
+        code.append(doStart).append(LABEL_SUFFIX).append(NL);
+        code.append(visitBlockOrStmt(thenBlock));
 
-        code.append(whileCond);
-        code.append(LABEL_SUFFIX);
+        code.append(doCond).append(LABEL_SUFFIX).append(NL);
+
+        var condVisit = exprVisitor.visit(condition);
         code.append(condVisit.getComputation());
 
-        code.append(IF);
-        code.append("(");
+        code.append(IF).append("(");
         code.append(condVisit.getCode());
-        code.append(")");
-        code.append(GOTO);
-        code.append(SPACE);
-        code.append(whileTrue);
-        code.append(END_STMT);
+        code.append(")").append(SPACE).append(GOTO).append(SPACE).append(doStart).append(END_STMT);
 
-        code.append(GOTO);
-        code.append(SPACE);
-        code.append(whileExit);
-        code.append(END_STMT);
+        code.append(GOTO).append(SPACE).append(doExit).append(END_STMT);
 
-        code.append(whileTrue);
-        code.append(LABEL_SUFFIX);
-        for (var stmt : thenBlock.getChildren()) {
-            code.append(visit(stmt));
-        }
-        code.append(GOTO);
-        code.append(SPACE);
-        code.append(whileCond);
-        code.append(END_STMT);
-
-        code.append(whileExit);
-        code.append(LABEL_SUFFIX);
-        code.append(SPACE);
+        code.append(doExit).append(LABEL_SUFFIX).append(SPACE).append(NL);
 
         return code.toString();
     }
