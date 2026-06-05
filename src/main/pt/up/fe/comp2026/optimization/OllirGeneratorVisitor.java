@@ -395,13 +395,12 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
         var whileTrue  = OptUtils.nextLabel("whileTrue");
         var whileExit = OptUtils.nextLabel("whileExit");
 
-        var condVisit = exprVisitor.visit(condition);
-
         var code = new StringBuilder();
 
+        code.append(whileCond).append(LABEL_SUFFIX).append(NL);
 
-        code.append(whileCond);
-        code.append(LABEL_SUFFIX);
+        var condVisit = exprVisitor.visit(condition);
+
         code.append(condVisit.getComputation());
 
         code.append(IF);
@@ -420,6 +419,7 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
 
         code.append(whileTrue);
         code.append(LABEL_SUFFIX);
+        code.append(NL);
         for (var stmt : thenBlock.getChildren()) {
             code.append(visit(stmt));
         }
@@ -430,6 +430,7 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
 
         code.append(whileExit);
         code.append(LABEL_SUFFIX);
+        code.append(NL);
         code.append(SPACE);
 
         return code.toString();
