@@ -4,10 +4,10 @@
 
 | Name                           | Number    | Participation | Self-evaluation |
 |--------------------------------|-----------|---------------|-----------------|
-| André Diogo Caixeirinho Cotrim | 202305592 | 25%           |                 |
+| André Diogo Caixeirinho Cotrim | 202305592 | 25%           | 19              |
 | João Rodrigues Vila Cova       | 202307756 | 25%           | 19              |
-| Luís Miguel Almeida Bento      | 202305866 | 25%           |                 |
-| Tiago Vicente Rodrigues        | 202304399 | 25%           |                 |
+| Luís Miguel Almeida Bento      | 202305866 | 25%           | 19              |
+| Tiago Vicente Rodrigues        | 202304399 | 25%           | 19              |
 
 **Project self-evaluation:** 19
 
